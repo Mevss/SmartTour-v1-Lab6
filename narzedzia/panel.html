@@ -3,11 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SmartTour - panel demo (wariant A)</title>
+<title>SmartTour · Gdańsk</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <style>
-  /* Kolory warstw takie same jak na slajdach: dane niebieski, decyzje zielony, sterowanie pomaranczowy */
   :root {
     --dane: #2563eb; --dane-bg: #dbeafe;
     --decyzje: #16a34a; --decyzje-bg: #dcfce7;
@@ -17,155 +16,174 @@
   }
   * { box-sizing: border-box; }
   body { margin: 0; font-family: "Segoe UI", system-ui, sans-serif; background: var(--tlo); color: var(--tekst); }
-  header { display: flex; align-items: center; justify-content: space-between; padding: 12px 22px; background: #0f172a; color: #fff; }
-  header h1 { margin: 0; font-size: 20px; font-weight: 600; }
-  header h1 span { color: #94a3b8; font-weight: 400; font-size: 15px; margin-left: 8px; }
-  #conn { font-size: 13px; padding: 4px 10px; border-radius: 12px; background: #7f1d1d; }
+  header { display: flex; align-items: center; justify-content: space-between; padding: 10px 20px; background: #0f172a; color: #fff; }
+  header h1 { margin: 0; font-size: 18px; font-weight: 600; }
+  header h1 span { color: #94a3b8; font-weight: 400; font-size: 14px; margin-left: 8px; }
+  #conn { font-size: 12px; padding: 4px 10px; border-radius: 12px; background: #7f1d1d; }
   #conn.ok { background: #166534; }
-  main { display: grid; grid-template-columns: 270px 1fr 360px; gap: 16px; padding: 16px; height: calc(100vh - 56px); }
-  section { background: var(--karta); border-radius: 12px; padding: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.08); overflow: auto; }
-  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--szary); margin: 0 0 10px; }
-  h2:not(:first-child) { margin-top: 20px; }
+  main { display: grid; grid-template-columns: 260px 1fr 320px; gap: 12px; padding: 12px; height: calc(100vh - 48px); }
+  section { background: var(--karta); border-radius: 10px; padding: 14px; box-shadow: 0 1px 3px rgba(0,0,0,.08); overflow: auto; }
+  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--szary); margin: 0 0 8px; }
+  h2:not(:first-child) { margin-top: 14px; }
 
-  /* Lewa kolumna: sterowanie */
-  .toggle { display: flex; gap: 6px; margin-bottom: 10px; }
-  .toggle button { flex: 1; }
-  button { font: inherit; font-size: 14px; border: 1px solid var(--linia); background: #fff; border-radius: 8px; padding: 9px 10px; cursor: pointer; text-align: left; transition: background .15s, border-color .15s; }
+  /* Lewa kolumna */
+  .toggle { display: flex; gap: 5px; margin-bottom: 8px; }
+  .toggle button { flex: 1; text-align: center; padding: 7px 6px; font-size: 13px; }
+  button { font: inherit; font-size: 13px; border: 1px solid var(--linia); background: #fff; border-radius: 7px; padding: 7px 9px; cursor: pointer; text-align: left; transition: background .15s, border-color .15s; }
   button:hover { background: #f8fafc; border-color: #cbd5e1; }
-  .toggle button { text-align: center; }
   .toggle button.on { background: #0f172a; color: #fff; border-color: #0f172a; }
-  #btnPlan { width: 100%; background: var(--sterowanie); color: #fff; border: none; font-weight: 600; text-align: center; padding: 12px; }
-  #btnPlan:hover { filter: brightness(1.08); }
-  .scen { display: grid; gap: 6px; }
+  .sliders { display: grid; gap: 4px; margin-bottom: 10px; padding: 8px; background: #f8fafc; border: 1px solid var(--linia); border-radius: 8px; }
+  .srow { display: grid; grid-template-columns: 78px 1fr 24px; align-items: center; gap: 6px; font-size: 12px; color: #334155; }
+  .srow input[type=range] { width: 100%; accent-color: #0f172a; cursor: pointer; margin: 0; }
+  .srow span { text-align: right; font-variant-numeric: tabular-nums; color: var(--szary); font-size: 11px; }
+  #btnPlan { width: 100%; background: var(--sterowanie); color: #fff; border: none; font-weight: 600; text-align: center; padding: 10px; font-size: 14px; }
+  #btnPlan:hover { filter: brightness(1.07); }
+  .scen { display: grid; gap: 5px; }
+  .scen button { padding: 6px 9px; }
   .scen button.last { border-color: var(--sterowanie); background: var(--sterowanie-bg); }
-  #btnOpenMeteo { width: 100%; margin-top: 10px; border-color: var(--dane); background: var(--dane-bg); color: #1e3a8a; font-weight: 600; text-align: center; }
-  #btnOpenMeteo:hover { filter: brightness(0.97); }
-  #btnReset { width: 100%; margin-top: 8px; text-align: center; color: var(--szary); }
-  .hint { font-size: 12px; color: var(--szary); margin-top: 12px; line-height: 1.4; }
+  #btnOpenMeteo { width: 100%; margin-top: 8px; border-color: var(--dane); background: var(--dane-bg); color: #1e3a8a; font-weight: 600; text-align: center; }
+  #btnReset { width: 100%; margin-top: 6px; text-align: center; color: var(--szary); }
 
-  /* Srodek: powiadomienie i plan */
-  #banner { border-radius: 10px; padding: 14px 16px; font-size: 17px; line-height: 1.4; background: var(--otoczenie-bg); color: var(--szary); margin-bottom: 14px; }
+  /* Srodek (Wariant 2): baner -> duza mapa -> os czasu -> siatka kart 3x2 -> metryki */
+  #banner { border-radius: 8px; padding: 10px 14px; font-size: 15px; line-height: 1.35; background: var(--otoczenie-bg); color: var(--szary); margin-bottom: 10px; }
   #banner.ready { background: var(--decyzje-bg); color: #14532d; }
-  #banner.replan { background: #fef9c3; color: #713f12; border-left: 5px solid #eab308; }
-  #banner.info { background: var(--otoczenie-bg); color: #334155; border-left: 5px solid #94a3b8; }
-  #banner small { display: block; font-size: 12px; opacity: .75; margin-bottom: 3px; text-transform: uppercase; letter-spacing: .05em; }
-  .dayhead { display: flex; justify-content: space-between; align-items: baseline; }
-  #profileLabel { font-size: 14px; color: var(--szary); }
-  #axis { position: relative; height: 44px; background: #f8fafc; border: 1px solid var(--linia); border-radius: 8px; margin: 8px 0 4px; overflow: hidden; }
-  #axis .seg { position: absolute; top: 6px; bottom: 6px; border-radius: 5px; font-size: 11px; color: #fff; padding: 2px 4px; overflow: hidden; white-space: nowrap; }
-  #axis .seg.in { background: var(--dane); }
-  #axis .seg.out { background: #f59e0b; }
-  #axis .bad { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(45deg, rgba(100,116,139,.18) 0 6px, transparent 6px 12px); border-left: 2px dashed #64748b; }
-  .ticks { display: flex; justify-content: space-between; font-size: 11px; color: var(--szary); margin-bottom: 12px; }
-  .item { display: grid; grid-template-columns: 110px 1fr auto; align-items: center; gap: 12px; padding: 11px 14px; border: 1px solid var(--linia); border-radius: 10px; margin-bottom: 8px; transition: background .4s; }
-  .item .time { font-variant-numeric: tabular-nums; font-weight: 600; }
-  .item .name { font-size: 16px; }
-  .item .meta { font-size: 12px; color: var(--szary); margin-top: 2px; }
-  .item .why { font-size: 11.5px; color: #334155; background: #f8fafc; border-radius: 6px; padding: 3px 7px; margin-top: 5px; display: inline-block; font-family: Consolas, monospace; }
-  .badge { font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 10px; text-transform: uppercase; letter-spacing: .04em; }
-  .b-new { background: var(--decyzje-bg); color: #166534; }
-  .b-keep { background: var(--otoczenie-bg); color: var(--szary); }
-  .b-moved { background: var(--dane-bg); color: #1e40af; }
-  .item.new { border-color: #86efac; background: #f0fdf4; }
-  .item.removed { opacity: .55; text-decoration: line-through; border-style: dashed; }
-  .b-removed { background: #fee2e2; color: #991b1b; }
-  #empty { color: var(--szary); padding: 30px; text-align: center; border: 2px dashed var(--linia); border-radius: 10px; }
-  #metrics { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 12px; }
-  .metric { background: #f8fafc; border: 1px solid var(--linia); border-radius: 8px; padding: 8px 10px; }
-  .metric b { display: block; font-size: 20px; }
-  .metric span { font-size: 11px; color: var(--szary); }
+  #banner.replan { background: #fef9c3; color: #713f12; border-left: 4px solid #eab308; }
+  #banner.info { background: var(--otoczenie-bg); color: #334155; border-left: 4px solid #94a3b8; }
+  #banner small { display: inline-block; font-size: 11px; opacity: .75; margin-right: 8px; text-transform: uppercase; letter-spacing: .05em; font-weight: 600; }
 
-  /* Mapa Gdanska (Leaflet + OSRM) */
-  .maphead { display: flex; justify-content: space-between; align-items: baseline; margin-top: 10px; }
+  .maphead { display: flex; justify-content: space-between; align-items: baseline; }
   #routeInfo { font-size: 12px; color: var(--szary); }
-  #map { height: 270px; border-radius: 10px; border: 1px solid var(--linia); margin: 6px 0 12px; background: #e2e8f0; z-index: 1; }
-  #map.offline { height: auto; padding: 14px; text-align: center; font-size: 13px; color: var(--szary); }
-  .pin { width: 28px; height: 28px; border-radius: 50%; color: #fff; font: 700 13px/24px "Segoe UI", sans-serif; text-align: center; border: 2px solid #fff; box-shadow: 0 2px 5px rgba(0,0,0,.35); }
+  #map { height: 42vh; min-height: 310px; max-height: 440px; border-radius: 9px; border: 1px solid var(--linia); margin: 4px 0 10px; background: #e2e8f0; z-index: 1; }
+  #map.offline { height: auto; min-height: 0; padding: 12px; text-align: center; font-size: 13px; color: var(--szary); }
+  .pin { width: 26px; height: 26px; border-radius: 50%; color: #fff; font: 700 12px/22px "Segoe UI", sans-serif; text-align: center; border: 2px solid #fff; box-shadow: 0 2px 5px rgba(0,0,0,.35); }
   .pin.in { background: var(--dane); }
   .pin.out { background: #f59e0b; }
   .pin.new { box-shadow: 0 0 0 3px #16a34a, 0 2px 6px rgba(0,0,0,.35); }
-  .pin.rem { background: #dc2626; font-size: 12px; opacity: .85; }
-  .pin.cat { width: 14px; height: 14px; background: #64748b; border: 2px solid #fff; line-height: 10px; opacity: .8; }
+  .pin.rem { background: #dc2626; font-size: 11px; opacity: .85; }
+  .pin.cat { width: 12px; height: 12px; background: #64748b; border: 2px solid #fff; opacity: .75; }
   .pop-btns { display: flex; gap: 6px; margin-top: 8px; }
   .pop-btns button { font-size: 12px; padding: 5px 8px; border-radius: 6px; }
   .pop-btns .b-cr { border-color: #f59e0b; background: #fef3c7; }
   .pop-btns .b-cl { border-color: #ef4444; background: #fee2e2; }
 
-  /* Prawa kolumna: agenci i log MQTT */
-  .layer { border-radius: 8px; padding: 6px 8px 8px; margin-bottom: 6px; }
-  .layer > div:first-child { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 5px; font-weight: 600; }
-  .lamps { display: flex; flex-wrap: wrap; gap: 6px; }
-  .lamp { font-size: 12px; padding: 5px 9px; border-radius: 14px; background: #fff; border: 1px solid var(--linia); display: flex; align-items: center; gap: 6px; transition: box-shadow .2s; }
-  .lamp::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: #cbd5e1; transition: background .15s; }
+  .dayhead { display: flex; justify-content: space-between; align-items: baseline; }
+  #profileLabel { font-size: 12px; color: var(--szary); }
+  #axis { position: relative; height: 34px; background: #f8fafc; border: 1px solid var(--linia); border-radius: 7px; margin: 4px 0 3px; overflow: hidden; }
+  #axis .seg { position: absolute; top: 4px; bottom: 4px; border-radius: 4px; font-size: 11px; color: #fff; padding: 2px 5px; overflow: hidden; white-space: nowrap; }
+  #axis .seg.in { background: var(--dane); }
+  #axis .seg.out { background: #f59e0b; }
+  #axis .bad { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(45deg, rgba(100,116,139,.18) 0 6px, transparent 6px 12px); border-left: 2px dashed #64748b; }
+  .ticks { display: flex; justify-content: space-between; font-size: 11px; color: var(--szary); margin-bottom: 10px; }
+
+  /* Siatka kart planu 3 kolumny */
+  #plan { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  @media (max-width: 1320px) { #plan { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .item { padding: 10px 11px; border: 1px solid var(--linia); border-radius: 9px; background: #fff; display: flex; flex-direction: column; gap: 4px; }
+  .item .top { display: flex; justify-content: space-between; align-items: center; gap: 4px; }
+  .item .time { font-variant-numeric: tabular-nums; font-weight: 700; font-size: 13px; color: #0f172a; }
+  .item .name { font-size: 14px; font-weight: 600; line-height: 1.25; }
+  .item .meta { font-size: 11.5px; color: var(--szary); }
+  .item .why { font-size: 11px; color: #334155; background: #f8fafc; border-radius: 5px; padding: 3px 6px; font-family: Consolas, monospace; margin-top: auto; }
+  .badge { font-size: 10px; font-weight: 600; padding: 2px 6px; border-radius: 8px; text-transform: uppercase; letter-spacing: .03em; }
+  .b-new { background: var(--decyzje-bg); color: #166534; }
+  .b-keep { background: var(--otoczenie-bg); color: var(--szary); }
+  .b-moved { background: var(--dane-bg); color: #1e40af; }
+  .b-removed { background: #fee2e2; color: #991b1b; }
+  .item.new { border-color: #86efac; background: #f0fdf4; }
+  .item.removed { opacity: .55; text-decoration: line-through; border-style: dashed; }
+  #empty { grid-column: 1 / -1; color: var(--szary); padding: 22px; text-align: center; border: 2px dashed var(--linia); border-radius: 9px; font-size: 13px; }
+
+  #metrics { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 10px; }
+  .metric { background: #f8fafc; border: 1px solid var(--linia); border-radius: 8px; padding: 7px 9px; }
+  .metric b { display: block; font-size: 17px; }
+  .metric span { font-size: 11px; color: var(--szary); }
+
+  /* Prawa kolumna */
+  .layer { border-radius: 8px; padding: 6px 8px 7px; margin-bottom: 6px; }
+  .layer > div:first-child { font-size: 10.5px; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 4px; font-weight: 600; }
+  .lamps { display: flex; flex-wrap: wrap; gap: 5px; }
+  .lamp { font-size: 12px; padding: 4px 8px; border-radius: 12px; background: #fff; border: 1px solid var(--linia); display: flex; align-items: center; gap: 5px; }
+  .lamp::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #cbd5e1; transition: background .15s; }
   .lamp.flash::before { background: currentColor; }
-  .lamp.flash { box-shadow: 0 0 0 3px rgba(0,0,0,.08); font-weight: 600; }
+  .lamp.flash { box-shadow: 0 0 0 2px rgba(0,0,0,.09); font-weight: 600; }
   .l-dane { background: var(--dane-bg); color: var(--dane); }
   .l-decyzje { background: var(--decyzje-bg); color: var(--decyzje); }
   .l-sterowanie { background: var(--sterowanie-bg); color: var(--sterowanie); }
   .l-otoczenie { background: var(--otoczenie-bg); color: var(--otoczenie); }
-  #broker { text-align: center; font-size: 12px; color: var(--szary); margin: 2px 0 8px; }
-  #count { font-size: 13px; margin: 8px 0; }
-  #count b { font-size: 22px; }
-  #log { font-family: Consolas, monospace; font-size: 12px; }
-  #log > div { padding: 5px 6px; border-bottom: 1px solid #f1f5f9; display: grid; grid-template-columns: 1fr auto; gap: 6px; }
+  #count { font-size: 13px; margin: 8px 0; color: #334155; }
+  #count b { font-size: 19px; color: #0f172a; }
+  #log { font-family: Consolas, monospace; font-size: 11.5px; }
+  #log > div { padding: 4px 5px; border-bottom: 1px solid #f1f5f9; display: grid; grid-template-columns: 1fr auto; gap: 6px; }
   #log > div.fresh { background: #fefce8; }
   #log .ty { font-size: 10px; padding: 1px 6px; border-radius: 8px; background: var(--otoczenie-bg); color: var(--szary); height: fit-content; }
   #log .ty.alert, #log .ty.replan { background: #fef9c3; color: #854d0e; }
   #log .ty.plan, #log .ty.notify { background: var(--decyzje-bg); color: #166534; }
-  #log .det { color: var(--szary); font-size: 11px; }
+  #log .det { color: var(--szary); font-size: 10.5px; }
 </style>
 </head>
 <body>
 <header>
-  <h1>SmartTour <span>wariant A (bez LLM) &middot; Gdańsk &middot; panel demo</span></h1>
+  <h1>SmartTour <span>Gdańsk</span></h1>
   <div id="conn">łączenie...</div>
 </header>
 <main>
-  <!-- LEWA KOLUMNA: to samo co przyciski inject w zakladkach Uzytkownik i Symulator -->
+  <!-- LEWA KOLUMNA -->
   <section>
-    <h2>Użytkownik</h2>
+    <h2>Profil</h2>
     <div class="toggle">
       <button data-profile="rodzina" class="on">Rodzina</button>
       <button data-profile="para">Para</button>
     </div>
-    <button id="btnPlan">Zaplanuj dzień (10:00-18:00)</button>
+    <div class="sliders" id="sliders"></div>
 
-    <h2>Zdarzenia w mieście (Symulator)</h2>
+    <h2>Transport</h2>
+    <div class="toggle">
+      <button data-transport="walk" class="on">Pieszo</button>
+      <button data-transport="bike">Rower</button>
+      <button data-transport="car">Auto</button>
+    </div>
+    <button id="btnPlan">Zaplanuj dzień</button>
+
+    <h2>Zdarzenia</h2>
     <div class="scen" id="scen"></div>
-    <button id="btnOpenMeteo">🌐 Prawdziwa pogoda (Open-Meteo)</button>
-    <button id="btnReset">Reset: pogodnie, bez zdarzeń</button>
-    <div class="hint">Panel tylko wysyła te same komunikaty co przyciski w Node-RED i wyświetla wiadomości z brokera MQTT. Nie liczy niczego sam.</div>
+    <button id="btnOpenMeteo">🌐 Pogoda Open-Meteo</button>
+    <button id="btnReset">Reset</button>
   </section>
 
-  <!-- SRODEK: to, co widzi turysta -->
+  <!-- SRODEK (Wariant 2) -->
   <section>
-    <h2>Powiadomienie</h2>
-    <div id="banner"><small>czekam</small>Wybierz profil i kliknij „Zaplanuj dzień”.</div>
+    <div id="banner"><small>Status</small>Wybierz profil i transport, aby ułożyć plan dnia.</div>
+    <div class="maphead"><h2>Mapa</h2><div id="routeInfo"></div></div>
+    <div id="map"></div>
     <div class="dayhead"><h2>Plan dnia</h2><div id="profileLabel"></div></div>
     <div id="axis"></div>
     <div class="ticks"><span>10:00</span><span>12:00</span><span>14:00</span><span>16:00</span><span>18:00</span></div>
-    <div class="maphead"><h2>Mapa Gdańska (kliknij pin, żeby wywołać zdarzenie)</h2><div id="routeInfo"></div></div>
-    <div id="map"></div>
     <div id="plan"><div id="empty">Brak planu</div></div>
     <div id="metrics"></div>
   </section>
 
-  <!-- PRAWA KOLUMNA: architektura na zywo -->
+  <!-- PRAWA KOLUMNA -->
   <section>
-    <h2>Agenci (miga nadawca wiadomości)</h2>
+    <h2>Agenci</h2>
     <div class="layer l-sterowanie"><div>Sterowanie</div><div class="lamps"><span class="lamp" id="a-coordinator">Koordynator</span><span class="lamp" id="a-monitor">Monitor</span></div></div>
     <div class="layer l-decyzje"><div>Decyzje</div><div class="lamps"><span class="lamp" id="a-recommend">Rekomendacje</span><span class="lamp" id="a-planner">Planowanie</span></div></div>
-    <div class="layer l-dane"><div>Dane</div><div class="lamps"><span class="lamp" id="a-profile">Profil</span><span class="lamp" id="a-weather">Pogoda</span><span class="lamp" id="a-attractions">Atrakcje</span><span class="lamp" id="a-crowd">Tłum i Transport</span></div></div>
-    <div id="broker">&#8597; wszystko przez broker MQTT (Mosquitto) &#8597;</div>
+    <div class="layer l-dane"><div>Dane</div><div class="lamps"><span class="lamp" id="a-profile">Profil</span><span class="lamp" id="a-weather">Pogoda</span><span class="lamp" id="a-attractions">Atrakcje</span><span class="lamp" id="a-crowd">Tłum</span></div></div>
     <div class="layer l-otoczenie"><div>Otoczenie</div><div class="lamps"><span class="lamp" id="a-user">Użytkownik</span><span class="lamp" id="a-simulator">Symulator</span></div></div>
-    <div id="count">Wiadomości w tym przebiegu: <b id="cnt">0</b></div>
-    <h2>Ruch MQTT (najnowsze u góry)</h2>
+    <div id="count">Wiadomości: <b id="cnt">0</b></div>
+    <h2>Ruch MQTT</h2>
     <div id="log"></div>
   </section>
 </main>
 
 <script>
-// Scenariusze: te same nazwy co w bloku "scenariusz" w zakladce Symulator
+const PRESETS = {
+  rodzina: { historia: 0.8, sztuka: 0.5, natura: 0.6, plaza: 0.5, gastronomia: 0.6, rozrywka: 0.4 },
+  para:    { historia: 0.5, sztuka: 0.7, natura: 0.5, plaza: 0.8, gastronomia: 0.8, rozrywka: 0.9 }
+};
+const CATS = [
+  ['historia', 'Historia'], ['sztuka', 'Sztuka'], ['natura', 'Natura'],
+  ['plaza', 'Plaża'], ['gastronomia', 'Gastronomia'], ['rozrywka', 'Rozrywka']
+];
 const SCENARIOS = [
   ['deszcz', '🌧️ Deszcz od 12:00'],
   ['upal', '🔥 Upał 12:00-16:00'],
@@ -175,42 +193,62 @@ const SCENARIOS = [
   ['tlok', '👥 Tłok w Hali Targowej'],
   ['zamkniecie', '🚧 Zamknięty Żuraw'],
   ['festiwal', '🎵 Festiwal 14:00-18:00'],
-  ['impreza', '🏟️ Impreza w Śródmieściu (tłok 1 km)']
+  ['impreza', '🏟️ Impreza w Śródmieściu (1 km)']
 ];
 const NAMES = { user: 'Użytkownik', simulator: 'Symulator', coordinator: 'Koordynator', monitor: 'Monitor', profile: 'Profil',
   weather: 'Pogoda', attractions: 'Atrakcje', crowd: 'Tłum', recommend: 'Rekomendacje', planner: 'Planowanie' };
 const SRC_TO = { weather: 'weather', crowd: 'crowd', closures: 'attractions', events: 'attractions' };
 const TYPES = { historia: 'historia', sztuka: 'sztuka', natura: 'natura', plaza: 'plaża', gastronomia: 'gastronomia', rozrywka: 'rozrywka' };
 const ALERTS = { rain: 'deszcz', heat: 'upał', smog: 'smog', wind: 'wiatr', beach: 'pogoda plażowa', crowd: 'tłok', closed: 'zamknięcie', event: 'wydarzenie' };
+const TR_LABEL = { walk: 'pieszo', bike: 'rower', car: 'auto' };
+const OSRM_PROF = { walk: 'foot', bike: 'bike', car: 'driving' };
 const DAY_FROM = 10 * 60, DAY_TO = 18 * 60;
 const $ = id => document.getElementById(id);
 const toMin = s => Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5));
 
 let profile = 'rodzina';
+let weights = Object.assign({}, PRESETS.rodzina);
+let transport = 'walk';
 let plan = null, prevPlan = null;
-let replanSeen = false;      // czy od ostatniego planu przyszlo zadanie replan od Monitora
-let badWindows = [];         // okna zlej pogody z alertow (do zakreskowania na osi)
-let crowdZones = [];         // strefy tloku z wydarzen (do narysowania czerwonego okregu na mapie)
+let replanSeen = false;
+let badWindows = [];
+let crowdZones = [];
 let count = 0;
 let alertTimer = null;
 let ws;
 let map = null, mapLayer = null, routeReq = 0;
 
-// ---------- Mapa Gdanska (Leaflet + trasy OSRM z fallbackiem offline) ----------
+// ---------- Suwaki profilu ----------
+function renderSliders() {
+  $('sliders').innerHTML = CATS.map(([k, lbl]) =>
+    '<div class="srow"><label>' + lbl + '</label>' +
+    '<input type="range" min="0" max="1" step="0.1" value="' + weights[k] + '" data-w="' + k + '">' +
+    '<span id="wv-' + k + '">' + weights[k].toFixed(1) + '</span></div>'
+  ).join('');
+  document.querySelectorAll('[data-w]').forEach(inp => inp.oninput = () => {
+    const k = inp.dataset.w;
+    weights[k] = Number(inp.value);
+    $('wv-' + k).textContent = weights[k].toFixed(1);
+    profile = 'własny';
+    document.querySelectorAll('[data-profile]').forEach(x => x.classList.remove('on'));
+  });
+}
+
+// ---------- Mapa (Leaflet + OSRM z fallbackiem) ----------
 function initMap() {
   if (typeof L === 'undefined') {
     $('map').className = 'offline';
-    $('map').textContent = 'Mapa offline (brak dostępu do internetu) — oś czasu, plan i komunikacja MQTT działają normalnie.';
+    $('map').textContent = 'Mapa niedostępna offline.';
     return;
   }
-  map = L.map('map', { zoomControl: true }).setView([54.372, 18.635], 12);
+  map = L.map('map', { zoomControl: true }).setView([54.355, 18.653], 13);
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom: 18, attribution: '&copy; OpenStreetMap'
   }).addTo(map);
   mapLayer = L.layerGroup().addTo(map);
 }
 function pinIcon(cls, txt) {
-  const sz = cls === 'cat' ? [14, 14] : [28, 28];
+  const sz = cls === 'cat' ? [12, 12] : [26, 26];
   return L.divIcon({ className: '', html: '<div class="pin ' + cls + '">' + txt + '</div>', iconSize: sz, iconAnchor: [sz[0] / 2, sz[1] / 2] });
 }
 function popupHtml(a, sub) {
@@ -225,11 +263,12 @@ window.mapAction = function(cmd, id) {
   markScenario(null);
   send({ cmd: cmd, id: id });
 };
-async function drawRoute(pts) {
+async function drawRoute(pts, mode) {
   const myReq = ++routeReq;
   if (pts.length < 2) { $('routeInfo').textContent = ''; return; }
+  const prof = OSRM_PROF[mode] || 'foot';
   const coords = pts.map(p => p.lon + ',' + p.lat).join(';');
-  const url = 'https://router.project-osrm.org/route/v1/foot/' + coords + '?overview=full&geometries=geojson';
+  const url = 'https://router.project-osrm.org/route/v1/' + prof + '/' + coords + '?overview=full&geometries=geojson';
   try {
     const ctrl = new AbortController();
     const t = setTimeout(() => ctrl.abort(), 2500);
@@ -240,57 +279,53 @@ async function drawRoute(pts) {
     if (myReq !== routeReq || !j.routes || !j.routes[0]) return;
     const rt = j.routes[0];
     const latlngs = rt.geometry.coordinates.map(c => [c[1], c[0]]);
-    L.polyline(latlngs, { color: '#2563eb', weight: 4, opacity: 0.8 }).addTo(mapLayer);
-    $('routeInfo').textContent = 'trasa ulicami (OSRM): ' + (rt.distance / 1000).toFixed(1) + ' km';
+    L.polyline(latlngs, { color: '#2563eb', weight: 4, opacity: 0.82 }).addTo(mapLayer);
+    $('routeInfo').textContent = 'OSRM (' + (TR_LABEL[mode] || mode) + '): ' + (rt.distance / 1000).toFixed(1) + ' km';
   } catch (e) {
     if (myReq !== routeReq) return;
     L.polyline(pts.map(p => [p.lat, p.lon]), { color: '#64748b', weight: 3, dashArray: '6 6', opacity: 0.8 }).addTo(mapLayer);
-    $('routeInfo').textContent = 'odcinki proste (fallback bez OSRM)';
+    $('routeInfo').textContent = 'odcinki proste';
   }
 }
 function renderMap(diff) {
   if (!map || !mapLayer) return;
   mapLayer.clearLayers();
   $('routeInfo').textContent = '';
-  if (!plan) { map.setView([54.372, 18.635], 12); return; }
+  if (!plan) { map.setView([54.355, 18.653], 13); return; }
   const inPlan = new Set(plan.items.map(x => x.id));
   const bounds = [];
-  // Strefy tloku od duzych wydarzen (czerwony okrag promienia crowd_radius_km)
   crowdZones.forEach(z => {
     L.circle([z.lat, z.lon], {
       radius: z.crowd_radius_km * 1000, color: '#dc2626', weight: 2,
       fillColor: '#ef4444', fillOpacity: 0.16, dashArray: '6 4'
-    }).bindPopup('<b>' + esc(z.name) + '</b><br>Strefa tłoku: promień ' + z.crowd_radius_km + ' km (+' + Math.round(z.crowd_boost * 100) + '% obłożenia)').addTo(mapLayer);
+    }).bindPopup('<b>' + esc(z.name) + '</b><br>Promień ' + z.crowd_radius_km + ' km (+' + Math.round(z.crowd_boost * 100) + '% tłoku)').addTo(mapLayer);
   });
-  // Pozostale atrakcje z katalogu jako dyskretne szare kropki (tez klikalne!)
   (plan.catalog || []).filter(a => !inPlan.has(a.id) && a.lat && a.lon).forEach(a => {
     L.marker([a.lat, a.lon], { icon: pinIcon('cat', '') }).bindPopup(popupHtml(a, 'poza planem')).addTo(mapLayer);
   });
-  // Usuniete punkty po przeplanowaniu
   if (diff && prevPlan) {
     prevPlan.items.filter(o => !inPlan.has(o.id) && o.lat && o.lon).forEach(o => {
-      L.marker([o.lat, o.lon], { icon: pinIcon('rem', '✕') }).bindPopup(popupHtml(o, 'usunięte z planu')).addTo(mapLayer);
+      L.marker([o.lat, o.lon], { icon: pinIcon('rem', '✕') }).bindPopup(popupHtml(o, 'usunięte')).addTo(mapLayer);
       bounds.push([o.lat, o.lon]);
     });
   }
-  // Punkty aktualnego planu (ponumerowane 1..N)
   const pts = plan.items.filter(x => x.lat && x.lon);
   pts.forEach((x, i) => {
     const isNew = diff && prevPlan && !prevPlan.items.some(o => o.id === x.id);
     const cls = (x.indoor ? 'in' : 'out') + (isNew ? ' new' : '');
     L.marker([x.lat, x.lon], { icon: pinIcon(cls, String(i + 1)), zIndexOffset: 500 })
-      .bindPopup(popupHtml(x, 'w planie: ' + x.start + '-' + x.end)).addTo(mapLayer);
+      .bindPopup(popupHtml(x, x.start + '-' + x.end)).addTo(mapLayer);
     bounds.push([x.lat, x.lon]);
   });
   if (bounds.length) map.fitBounds(bounds, { padding: [30, 30], maxZoom: 15 });
-  drawRoute(pts);
+  drawRoute(pts, plan.transport || transport);
 }
 
-// ---------- Polaczenie WebSocket z Node-RED ----------
+// ---------- WebSocket ----------
 function connect() {
   ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws/smarttour');
-  ws.onopen = () => { $('conn').textContent = 'połączono z Node-RED'; $('conn').className = 'ok'; };
-  ws.onclose = () => { $('conn').textContent = 'brak połączenia, ponawiam...'; $('conn').className = ''; setTimeout(connect, 2000); };
+  ws.onopen = () => { $('conn').textContent = 'połączono'; $('conn').className = 'ok'; };
+  ws.onclose = () => { $('conn').textContent = 'rozłączono'; $('conn').className = ''; setTimeout(connect, 2000); };
   ws.onmessage = e => { try { onMqtt(JSON.parse(e.data)); } catch (err) { console.error(err); } };
 }
 function send(cmd) {
@@ -302,17 +337,26 @@ function send(cmd) {
 // ---------- Przyciski ----------
 document.querySelectorAll('[data-profile]').forEach(b => b.onclick = () => {
   profile = b.dataset.profile;
+  weights = Object.assign({}, PRESETS[profile]);
   document.querySelectorAll('[data-profile]').forEach(x => x.classList.toggle('on', x === b));
+  renderSliders();
 });
-$('btnPlan').onclick = () => { markScenario(null); send({ cmd: 'plan', profile: profile }); };
+document.querySelectorAll('[data-transport]').forEach(b => b.onclick = () => {
+  transport = b.dataset.transport;
+  document.querySelectorAll('[data-transport]').forEach(x => x.classList.toggle('on', x === b));
+});
+$('btnPlan').onclick = () => {
+  markScenario(null);
+  send({ cmd: 'plan', profile: profile, weights: weights, transport: transport });
+};
 $('btnOpenMeteo').onclick = () => {
   markScenario(null); badWindows = [];
-  setBanner('info', 'Open-Meteo (Gdańsk)', 'Pobieram aktualną prognozę 24h dla Gdańska z prawdziwego API...');
+  setBanner('info', 'Open-Meteo', 'Pobieranie aktualnej prognozy 24h dla Gdańska...');
   send({ cmd: 'openmeteo' });
 };
 $('btnReset').onclick = () => {
   markScenario(null); badWindows = []; crowdZones = []; plan = null; prevPlan = null; replanSeen = false;
-  renderPlan(); setBanner('', 'czekam', 'Pogodnie, bez zdarzeń. Kliknij „Zaplanuj dzień”.');
+  renderPlan(); setBanner('', 'Status', 'Zresetowano zdarzenia.');
   send({ cmd: 'sim', scenario: 'reset' });
 };
 SCENARIOS.forEach(([id, label]) => {
@@ -323,9 +367,9 @@ SCENARIOS.forEach(([id, label]) => {
 });
 function markScenario(id) { document.querySelectorAll('[data-scen]').forEach(b => b.classList.toggle('last', b.dataset.scen === id)); }
 
-// ---------- Wiadomosci z brokera ----------
+// ---------- Wiadomosci MQTT ----------
 function onMqtt(m) {
-  if (m.retain) return;   // wiadomosci zapamietane przez broker (np. ostatnia prognoza) nie sa nowym ruchem
+  if (m.retain) return;
   const d = m.data || {};
   const isSrc = m.topic.startsWith('smarttour/src/');
   const from = isSrc ? 'simulator' : (d.from || '?');
@@ -342,8 +386,10 @@ function onMqtt(m) {
   }
   if (type === 'replan') { replanSeen = true; clearTimeout(alertTimer); }
   if (m.topic.endsWith('/plan')) { prevPlan = plan; plan = d.payload; renderPlan(); }
-  if (m.topic.endsWith('/notify')) setBanner(replanSeen ? 'replan' : 'ready', replanSeen ? 'przeplanowanie (Monitor)' : 'nowy plan', d.payload.text);
-  if (m.topic.endsWith('/notify')) replanSeen = false;
+  if (m.topic.endsWith('/notify')) {
+    setBanner(replanSeen ? 'replan' : 'ready', replanSeen ? 'Przeplanowanie' : 'Plan', d.payload.text);
+    replanSeen = false;
+  }
 }
 function details(m, d, isSrc) {
   const p = d.payload || {};
@@ -352,24 +398,22 @@ function details(m, d, isSrc) {
       const maxT = Math.max(...(d.temperature || [0])).toFixed(1);
       const maxR = Math.max(...(d.rain_probability || [0]));
       const maxW = Math.max(...(d.wind || [0])).toFixed(0);
-      setBanner('info', d.source, 'Pobrano prawdziwą pogodę dla Gdańska: maks. ' + maxT + '°C, opady do ' + maxR + '%, wiatr do ' + maxW + ' km/h.');
-      return 'Open-Meteo: ' + maxT + '°C, opady ' + maxR + '%';
+      setBanner('info', d.source, 'Maks. ' + maxT + '°C, opady do ' + maxR + '%, wiatr do ' + maxW + ' km/h.');
+      return 'Open-Meteo: ' + maxT + '°C, ' + maxR + '%';
     }
     return m.topic.replace('smarttour/', '');
   }
-  if (d.type === 'alert') return 'alert: ' + (ALERTS[p.alert] || p.alert) + (p.from ? ' od ' + p.from : '') + (p.id ? ' (' + p.id + ')' : '');
-  if (d.type === 'replan') return 'powód: ' + (ALERTS[p.reason] || p.reason) + ', od ' + p.from;
-  if (d.type === 'plan') return (p.items || []).length + ' punktów';
-  if (d.type === 'request' && d.to === 'coordinator') return 'profil: ' + p.profile;
+  if (d.type === 'alert') return (ALERTS[p.alert] || p.alert) + (p.from ? ' od ' + p.from : '') + (p.id ? ' (' + p.id + ')' : '');
+  if (d.type === 'replan') return (ALERTS[p.reason] || p.reason) + ', od ' + p.from;
+  if (d.type === 'plan') return (p.items || []).length + ' pkt';
+  if (d.type === 'request' && d.to === 'coordinator') return p.profile + ' / ' + (TR_LABEL[p.transport] || p.transport);
   return '';
 }
 function onAlert(a) {
   if (['rain', 'heat', 'smog', 'wind'].includes(a.alert)) { badWindows.push(a); renderAxis(); }
-  // Monitor nie publikuje "ignoruje", wiec po chwili ciszy pokazujemy, ze planu nie zmienil
   clearTimeout(alertTimer);
   alertTimer = setTimeout(() => {
-    if (!replanSeen) setBanner('info', 'Monitor: bez zmian',
-      'Alert „' + (ALERTS[a.alert] || a.alert) + '” nie dotyczy Twojego planu ani profilu, więc plan zostaje bez zmian (brak zbędnego powiadomienia).');
+    if (!replanSeen) setBanner('info', 'Monitor', 'Alert „' + (ALERTS[a.alert] || a.alert) + '” nie dotyczy planu ani profilu — bez zmian.');
   }, 1200);
 }
 
@@ -402,46 +446,49 @@ function renderAxis() {
 }
 function renderPlan() {
   renderAxis();
-  const diff = replanSeen && prevPlan;   // oznaczenia zmian tylko po przeplanowaniu przez Monitora
+  const diff = replanSeen && prevPlan;
   renderMap(diff);
   if (!plan) { $('plan').innerHTML = '<div id="empty">Brak planu</div>'; $('metrics').innerHTML = ''; $('profileLabel').textContent = ''; return; }
-  $('profileLabel').textContent = 'profil: ' + plan.profile;
+  $('profileLabel').textContent = plan.profile + ' · ' + (TR_LABEL[plan.transport] || plan.transport || 'auto');
   let h = '';
-  plan.items.forEach(x => {
+  plan.items.forEach((x, idx) => {
     let badge = '', cls = '';
     if (diff) {
       const old = prevPlan.items.find(o => o.id === x.id);
       if (!old) { badge = '<span class="badge b-new">nowe</span>'; cls = 'new'; }
       else if (old.start === x.start) badge = '<span class="badge b-keep">zostaje</span>';
-      else badge = '<span class="badge b-moved">przesunięte z ' + old.start + '</span>';
+      else badge = '<span class="badge b-moved">z ' + old.start + '</span>';
     }
-    h += item(x, cls, badge);
+    h += item(x, cls, badge, idx + 1);
   });
   if (diff) prevPlan.items.filter(o => !plan.items.some(x => x.id === o.id))
-    .forEach(o => { h += item(o, 'removed', '<span class="badge b-removed">usunięte</span>'); });
+    .forEach(o => { h += item(o, 'removed', '<span class="badge b-removed">usunięte</span>', '✕'); });
   $('plan').innerHTML = h;
   renderMetrics();
 }
-function item(x, cls, badge) {
+function item(x, cls, badge, nr) {
   let whyHtml = '';
   if (x.why) {
     const w = x.why;
-    const walkTxt = w.walk > 0 ? ' · dojście ' + w.walk + ' min' : '';
-    const formula = w.beach
-      ? 'ocena ' + w.score.toFixed(2) + ' (idealna pogoda plażowa)'
-      : 'ocena ' + w.score.toFixed(2) + ' = profil ' + w.pref.toFixed(2) + ' × pogoda ' + w.weather.toFixed(2) + ' × (1−tłok ' + w.crowd.toFixed(2) + ')';
-    whyHtml = '<div class="why">' + formula + walkTxt + '</div>';
+    const f = w.beach
+      ? w.score.toFixed(2) + ' (plaża)'
+      : w.score.toFixed(2) + ' (p ' + w.pref.toFixed(1) + ' · pog ' + w.weather.toFixed(2) + ' · t ' + w.crowd.toFixed(2) + ')';
+    whyHtml = '<div class="why">' + f + (w.walk > 0 ? ' · ' + w.walk + ' min' : '') + '</div>';
   }
-  return '<div class="item ' + cls + '"><div class="time">' + x.start + '-' + x.end + '</div><div><div class="name">' + esc(x.name) +
-    '</div><div class="meta">' + (x.indoor ? '🏛️ pod dachem' : '🌳 plener') + ' &middot; ' + (TYPES[x.type] || x.type) + '</div>' + whyHtml + '</div>' + badge + '</div>';
+  return '<div class="item ' + cls + '"><div class="top"><span class="time">' + nr + '. ' + x.start + '-' + x.end + '</span>' + badge + '</div>' +
+    '<div class="name">' + esc(x.name) + '</div>' +
+    '<div class="meta">' + (x.indoor ? '🏛️ pod dachem' : '🌳 plener') + ' · ' + (TYPES[x.type] || x.type) + '</div>' +
+    whyHtml + '</div>';
 }
 function renderMetrics() {
   const m = plan.metrics;
   if (!m) { $('metrics').innerHTML = ''; return; }
   const box = (v, l) => '<div class="metric"><b>' + v + '</b><span>' + l + '</span></div>';
-  $('metrics').innerHTML = box(m.count, 'punktów w planie') + box(m.travel_min + ' min', 'łącznie przejść') +
-    box(m.indoor + ' / ' + m.outdoor, 'pod dachem / plener') + box(m.free_min + ' min', 'wolnego czasu') + box(m.ms + ' ms', 'czas planowania');
+  $('metrics').innerHTML = box(m.count, 'punktów') + box(m.travel_min + ' min', 'przejść') +
+    box(m.indoor + ' / ' + m.outdoor, 'wnętrza / plener') + box(m.free_min + ' min', 'wolnego') + box(m.ms + ' ms', 'czas');
 }
+
+renderSliders();
 initMap();
 connect();
 </script>

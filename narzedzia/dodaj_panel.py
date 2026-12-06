@@ -13,13 +13,92 @@ HTML = Path(__file__).with_name("panel.html").read_text(encoding="utf-8")
 flows = json.loads(SRC.read_text(encoding="utf-8"))
 by_id = {n["id"]: n for n in flows}
 
-# ---------- 1. Metryki planu + wspolrzedne do mapy w Koordynatorze (logika bez zmian) ----------
+# ---------- 1. Uzytkownik + Profil + Koordynator: transport (walk/bike/car) + custom weights + metryki ----------
+user_fn = next(n for n in flows if n.get("name") == "prośba o plan")
+user_fn["func"] = """// Prosba o plan dnia: string ('rodzina'/'para' z inject) albo obiekt { profile, weights, transport } z panelu.
+const src = typeof msg.payload === 'string' ? { profile: msg.payload } : (msg.payload || {});
+msg.topic = 'smarttour/user/u1/request';
+msg.payload = {
+    from: 'user', to: 'coordinator', type: 'request',
+    payload: {
+        from: '10:00', to: '18:00',
+        profile: src.profile || 'rodzina',
+        weights: src.weights || null,
+        transport: ['walk', 'bike', 'car'].includes(src.transport) ? src.transport : 'car'
+    }
+};
+return msg;
+"""
+
+prof_fn = next(n for n in flows if n.get("name") == "agent profilu")
+prof_fn["func"] = """// Dane: gotowe profile (rodzina, para) lub wlasne wagi z suwakow (0-1).
+const PROFILES = {
+    rodzina: { historia: 0.8, sztuka: 0.5, natura: 0.6, plaza: 0.5, gastronomia: 0.6, rozrywka: 0.4 },
+    para:    { historia: 0.5, sztuka: 0.7, natura: 0.5, plaza: 0.8, gastronomia: 0.8, rozrywka: 0.9 }
+};
+const req = msg.payload.payload || {};
+let name = PROFILES[req.profile] ? req.profile : 'rodzina';
+let weights = PROFILES[name];
+if (req.weights && typeof req.weights === 'object') {
+    const clean = {};
+    for (const k of Object.keys(PROFILES.rodzina)) {
+        const v = Number(req.weights[k]);
+        clean[k] = Number.isFinite(v) ? Math.max(0, Math.min(1, Math.round(v * 10) / 10)) : PROFILES.rodzina[k];
+    }
+    weights = clean;
+    name = req.profile || 'własny';
+}
+node.status({ text: 'profil: ' + name });
+return {
+    topic: 'smarttour/agent/profile/res',
+    payload: {
+        from: 'profile', to: 'coordinator', type: 'response', correlation_id: msg.payload.correlation_id,
+        payload: { profile: name, weights: weights }
+    }
+};
+"""
+
 koord = by_id["st_fn027"] if "st_fn027" in by_id else next(n for n in flows if n.get("name") == "koordynator")
 f = koord["func"]
-old_run = "runs[id] = { window: window, fixed: fixed, reason: reason, parts: {} };"
-new_run = "runs[id] = { window: window, fixed: fixed, reason: reason, parts: {}, t0: Date.now() };"
+f = f.replace(
+    "function start(window, profile, fixed, reason) {\n"
+    "    const nr = (context.get('nr') || 0) + 1;   // kolejny numer planowania\n"
+    "    context.set('nr', nr);\n"
+    "    const id = 'run-' + nr;\n"
+    "    runs[id] = { window: window, fixed: fixed, reason: reason, parts: {} };\n"
+    "    ask('profile', { profile: profile }, id);",
+    "function start(window, profile, fixed, reason, weights, transport) {\n"
+    "    const nr = (context.get('nr') || 0) + 1;   // kolejny numer planowania\n"
+    "    context.set('nr', nr);\n"
+    "    const id = 'run-' + nr;\n"
+    "    runs[id] = { window: window, fixed: fixed, reason: reason, transport: transport || 'car', parts: {}, t0: Date.now() };\n"
+    "    ask('profile', { profile: profile, weights: weights || null }, id);"
+)
+f = f.replace(
+    "start({ from: m.payload.from, to: m.payload.to }, m.payload.profile, [], null);",
+    "start({ from: m.payload.from, to: m.payload.to }, m.payload.profile, [], null, m.payload.weights, m.payload.transport);"
+)
+f = f.replace(
+    "start({ from: from, to: request.to }, request.profile, fixed, r);",
+    "start({ from: from, to: request.to }, request.profile, fixed, r, request.weights, request.transport);"
+)
+f = f.replace(
+    "ask('crowd', { attractions: p.attractions.attractions }, id);",
+    "ask('crowd', { attractions: p.attractions.attractions, transport: run.transport }, id);"
+)
+f = f.replace(
+    "ask('planner', {\n"
+    "            ranking: p.recommend.ranking, attractions: p.attractions.attractions, travel: p.crowd.travel,\n"
+    "            from: run.window.from, to: run.window.to, fixed: run.fixed\n"
+    "        }, id);",
+    "ask('planner', {\n"
+    "            ranking: p.recommend.ranking, attractions: p.attractions.attractions, travel: p.crowd.travel,\n"
+    "            dist_start: p.crowd.dist_start, transport: run.transport,\n"
+    "            from: run.window.from, to: run.window.to, fixed: run.fixed\n"
+    "        }, id);"
+)
 old_plan = "const plan = { profile: p.profile.profile, weights: p.profile.weights, items: p.planner.items };"
-new_plan = """// Metryki planu (pod porownanie wariantu A z B) + wspolrzedne lat/lon pod mape w panelu.
+new_plan = """// Metryki planu + wspolrzedne + rozbicie oceny (why) + transport.
         const byId = {};
         p.attractions.attractions.forEach(a => byId[a.id] = a);
         const rankById = {};
@@ -67,9 +146,9 @@ new_plan = """// Metryki planu (pod porownanie wariantu A z B) + wspolrzedne lat
             free_min: toMin(req.to) - toMin(req.from) - busy - travel,
             ms: Date.now() - run.t0
         };
-        const plan = { profile: p.profile.profile, weights: p.profile.weights, items: items, catalog: catalog, metrics: metrics };"""
-assert old_run in f and old_plan in f, "Kod Koordynatora sie zmienil, popraw dodaj_panel.py"
-koord["func"] = f.replace(old_run, new_run).replace(old_plan, new_plan)
+        const plan = { profile: p.profile.profile, transport: run.transport, weights: p.profile.weights, items: items, catalog: catalog, metrics: metrics };"""
+assert old_plan in f, "Kod Koordynatora sie zmienil, popraw dodaj_panel.py"
+koord["func"] = f.replace(old_plan, new_plan)
 
 # ---------- 1b. Dynamiczne zdarzenia z mapy (crowd:<id> i close:<id>) w Symulatorze ----------
 sim = by_id["st_fn013"] if "st_fn013" in by_id else next(n for n in flows if n.get("name") == "scenariusz")
@@ -101,7 +180,13 @@ new_atr_end = """    { id: 'muzeum_narodowe', name: 'Muzeum Narodowe', type: 'sz
     { id: 'plaza_stogi', name: 'Plaża Stogi', type: 'plaza', indoor: false, open: '00:00', close: '23:59', visit_min: 90, lat: 54.3775, lon: 18.7235 },
     { id: 'stocznia_100cznia', name: '100cznia (Stocznia)', type: 'gastronomia', indoor: false, open: '11:00', close: '22:00', visit_min: 60, lat: 54.3652, lon: 18.6484 },
     { id: 'ambersky', name: 'Koło widokowe AmberSky', type: 'rozrywka', indoor: false, open: '10:00', close: '21:00', visit_min: 30, lat: 54.3519, lon: 18.6597 },
-    { id: 'dwor_artusa', name: 'Dwór Artusa', type: 'sztuka', indoor: true, open: '10:00', close: '18:00', visit_min: 45, lat: 54.3489, lon: 18.6535 }
+    { id: 'dwor_artusa', name: 'Dwór Artusa', type: 'sztuka', indoor: true, open: '10:00', close: '18:00', visit_min: 45, lat: 54.3489, lon: 18.6535 },
+    { id: 'ulica_mariacka', name: 'Ulica Mariacka', type: 'sztuka', indoor: false, open: '00:00', close: '23:59', visit_min: 45, lat: 54.3496, lon: 18.6552 },
+    { id: 'wyspa_spichrzow', name: 'Wyspa Spichrzów (bulwar)', type: 'gastronomia', indoor: false, open: '10:00', close: '22:00', visit_min: 60, lat: 54.3480, lon: 18.6572 },
+    { id: 'filharmonia_olowianka', name: 'Filharmonia Bałtycka', type: 'rozrywka', indoor: true, open: '10:00', close: '20:00', visit_min: 75, lat: 54.3524, lon: 18.6593 },
+    { id: 'park_motlawa', name: 'Bastion Żubr (Park nad Motławą)', type: 'natura', indoor: false, open: '06:00', close: '22:00', visit_min: 45, lat: 54.3422, lon: 18.6550 },
+    { id: 'ratusz_glowny', name: 'Ratusz Głównego Miasta', type: 'historia', indoor: true, open: '10:00', close: '18:00', visit_min: 60, lat: 54.3488, lon: 18.6528 },
+    { id: 'kosciol_katarzyny', name: 'Kościół św. Katarzyny', type: 'historia', indoor: true, open: '09:00', close: '17:30', visit_min: 45, lat: 54.3540, lon: 18.6508 }
 ];"""
 assert old_atr_end in af, "Kod agenta atrakcji sie zmienil, popraw dodaj_panel.py"
 af = af.replace(old_atr_end, new_atr_end)
@@ -120,8 +205,11 @@ cf = crowd["func"]
 old_crowd_end = "    plaza_brzezno: 0.3, park_oliwski: 0.1, hala_targowa: 0.3, muzeum_narodowe: 0.1\n};"
 new_crowd_end = """    plaza_brzezno: 0.3, park_oliwski: 0.1, hala_targowa: 0.3, muzeum_narodowe: 0.1,
     hevelianum: 0.3, muzeum_bursztynu: 0.3, katedra_oliwska: 0.25, zoo_oliwa: 0.35,
-    plaza_stogi: 0.2, stocznia_100cznia: 0.35, ambersky: 0.4, dwor_artusa: 0.25
+    plaza_stogi: 0.2, stocznia_100cznia: 0.35, ambersky: 0.4, dwor_artusa: 0.25,
+    ulica_mariacka: 0.35, wyspa_spichrzow: 0.4, filharmonia_olowianka: 0.2,
+    park_motlawa: 0.15, ratusz_glowny: 0.3, kosciol_katarzyny: 0.2
 };
+const START_PT = { lat: 54.3505, lon: 18.6530 }; // centrum Gdanska (Srodmiescie)
 function distKm(a, b) {
     const dx = (a.lon - b.lon) * 65, dy = (a.lat - b.lat) * 111;
     return Math.sqrt(dx * dx + dy * dy);
@@ -154,27 +242,103 @@ cf = cf.replace(
     "    context.set('events', msg.payload);\n"
     "    const last = context.get('last_list') || [];\n"
     "    const measured = context.get('measured') || [];\n"
-    "    const alerts = [];\n"
+    "    const hit = [];\n"
     "    for (const a of last) {\n"
-    "        const boost = eventBoost(a, msg.payload);\n"
-    "        if (boost <= 0) continue;\n"
-    "        const lvl = levelFor(a, measured, msg.payload);\n"
-    "        if (lvl >= CROWD_LIMIT) {\n"
-    "            alerts.push({ topic: 'smarttour/crowd/alert', payload: { from: 'crowd', to: 'monitor', type: 'alert', payload: { alert: 'crowd', id: a.id, level: lvl } } });\n"
-    "        }\n"
+    "        if (eventBoost(a, msg.payload) > 0 && levelFor(a, measured, msg.payload) >= CROWD_LIMIT) hit.push(a.id);\n"
     "    }\n"
-    "    node.status({ text: alerts.length ? 'strefa tłoku: ' + alerts.length + ' atrakcji' : 'tłok: 0' });\n"
-    "    return [alerts];\n"
+    "    node.status({ text: hit.length ? 'strefa tłoku: ' + hit.length + ' atrakcji' : 'tłok: 0' });\n"
+    "    if (!hit.length) return null;\n"
+    "    const z = msg.payload.find(e => e.crowd_radius_km) || { name: 'strefa tłoku' };\n"
+    "    return { topic: 'smarttour/crowd/alert', payload: { from: 'crowd', to: 'monitor', type: 'alert', payload: { alert: 'crowd_zone', name: z.name, ids: hit } } };\n"
     "}\n\n"
     "// Pytanie od Koordynatora: obłożenie i czasy przejść dla podanych atrakcji.\n"
     "const list = msg.payload.payload.attractions;\n"
+    "const mode = msg.payload.payload.transport || 'car';\n"
     "context.set('last_list', list);\n"
     "const measured = context.get('measured') || [];\n"
     "const events = context.get('events') || [];\n"
     "const crowd = {};\n"
-    "for (const a of list) crowd[a.id] = levelFor(a, measured, events);"
+    "const dist_start = {};\n"
+    "for (const a of list) {\n"
+    "    crowd[a.id] = levelFor(a, measured, events);\n"
+    "    dist_start[a.id] = Math.round(distKm(START_PT, a) * 1.3 * 10) / 10;\n"
+    "}"
+)
+cf = cf.replace(
+    "// Czas przejścia w minutach: do 2,5 km pieszo (4,5 km/h), dalej komunikacją (20 km/h + 10 min na dojście).\n"
+    "function travelMin(a, b) {\n"
+    "    const dx = (a.lon - b.lon) * 65;    // 1 stopień długości geograficznej w Gdańsku to ok. 65 km\n"
+    "    const dy = (a.lat - b.lat) * 111;   // 1 stopień szerokości to ok. 111 km\n"
+    "    const km = Math.sqrt(dx * dx + dy * dy) * 1.3;   // ulice nie biegną w linii prostej\n"
+    "    const min = km <= 2.5 ? km / 4.5 * 60 : 10 + km / 20 * 60;\n"
+    "    return Math.ceil(min / 5) * 5;      // zaokrąglenie w górę do 5 minut\n"
+    "}\n"
+    "const travel = {};\n"
+    "for (const a of list) {\n"
+    "    travel[a.id] = {};\n"
+    "    for (const b of list) travel[a.id][b.id] = a.id === b.id ? 0 : travelMin(a, b);\n"
+    "}\n"
+    "return {\n"
+    "    topic: 'smarttour/agent/crowd/res',\n"
+    "    payload: { from: 'crowd', to: 'coordinator', type: 'response', correlation_id: msg.payload.correlation_id, payload: { crowd: crowd, travel: travel } }\n"
+    "};",
+    "// Czas przejscia/przejazdu wg trybu: walk (4.5 km/h), bike (15 km/h), car (25 km/h + 5 min powyzej 1.5 km).\n"
+    "function travelMin(a, b) {\n"
+    "    const km = distKm(a, b) * 1.3;\n"
+    "    let min;\n"
+    "    if (mode === 'walk') min = km / 4.5 * 60;\n"
+    "    else if (mode === 'bike') min = km / 15 * 60;\n"
+    "    else min = km <= 1.5 ? km / 4.5 * 60 : 5 + km / 25 * 60;\n"
+    "    return Math.ceil(min / 5) * 5;\n"
+    "}\n"
+    "const travel = { _start: {} };\n"
+    "for (const a of list) {\n"
+    "    travel._start[a.id] = travelMin(START_PT, a);\n"
+    "    travel[a.id] = {};\n"
+    "    for (const b of list) travel[a.id][b.id] = a.id === b.id ? 0 : travelMin(a, b);\n"
+    "}\n"
+    "return {\n"
+    "    topic: 'smarttour/agent/crowd/res',\n"
+    "    payload: { from: 'crowd', to: 'coordinator', type: 'response', correlation_id: msg.payload.correlation_id, payload: { crowd: crowd, travel: travel, dist_start: dist_start } }\n"
+    "};"
 )
 crowd["func"] = cf
+
+# ---------- 1d. Zasieg i kara startowa w Planowaniu (zeby pierwszy punkt nie byl 7 km dalej w trybie pieszym) ----------
+planner = next(n for n in flows if n.get("name") == "agent planowania")
+pf = planner["func"]
+pf = pf.replace(
+    "const MIN_SCORE = 0.15;   // słabszych atrakcji nie proponujemy",
+    "const MIN_SCORE = 0.15;\n"
+    "const mode = p.transport || 'car';\n"
+    "const MAX_KM = mode === 'walk' ? 3.0 : (mode === 'bike' ? 8.5 : 999);"
+)
+pf = pf.replace(
+    "        const walk = prev && p.travel[prev] && p.travel[prev][a.id] !== undefined ? p.travel[prev][a.id] : (prev ? 15 : 0);\n"
+    "        const start = t + walk;",
+    "        if (p.dist_start && p.dist_start[a.id] > MAX_KM) continue;\n"
+    "        const startWalk = !prev && p.travel._start && p.travel._start[a.id] !== undefined ? p.travel._start[a.id] : 0;\n"
+    "        const walk = prev && p.travel[prev] && p.travel[prev][a.id] !== undefined ? p.travel[prev][a.id] : (prev ? 15 : startWalk);\n"
+    "        const start = prev ? t + walk : t;"
+)
+planner["func"] = pf
+
+# ---------- 1e. Zbiorczy alert strefy tloku w Monitorze (1 przeplanowanie zamiast N osobnych) ----------
+mon = next(n for n in flows if n.get("name") == "agent monitorujący")
+mf = mon["func"]
+mf = mf.replace(
+    "else if (a.alert === 'crowd' || a.alert === 'closed') {",
+    "else if (a.alert === 'crowd_zone') {\n"
+    "    affected = plan.items.filter(x => (a.ids || []).includes(x.id));\n"
+    "    replan = affected.length > 0;\n"
+    "    if (replan) {\n"
+    "        from = affected[0].start;\n"
+    "        text = 'Strefa tłoku (' + a.name + ').';\n"
+    "    }\n"
+    "}\n"
+    "else if (a.alert === 'crowd' || a.alert === 'closed') {"
+)
+mon["func"] = mf
 
 # ---------- 2. Zakladka Panel (UI) ----------
 TAB = "st_ui_tab"
@@ -208,9 +372,11 @@ nodes = [
              "const SCENARIOS = ['reset', 'deszcz', 'upal', 'smog', 'wiatr', 'plaza', 'tlok', 'zamkniecie', 'festiwal', 'impreza'];\n"
              "let c;\n"
              "try { c = JSON.parse(msg.payload); } catch (e) { return null; }\n"
-             "if (c.cmd === 'plan' && ['rodzina', 'para'].includes(c.profile)) {\n"
-             "    node.status({ text: 'plan: ' + c.profile });\n"
-             "    return [{ payload: c.profile }, null, null];\n"
+             "if (c.cmd === 'plan') {\n"
+             "    const prof = typeof c.profile === 'string' && c.profile.length <= 24 ? c.profile : 'rodzina';\n"
+             "    const tr = ['walk', 'bike', 'car'].includes(c.transport) ? c.transport : 'car';\n"
+             "    node.status({ text: 'plan: ' + prof + ' (' + tr + ')' });\n"
+             "    return [{ payload: { profile: prof, weights: c.weights || null, transport: tr } }, null, null];\n"
              "}\n"
              "if (c.cmd === 'sim' && SCENARIOS.includes(c.scenario)) {\n"
              "    node.status({ text: 'scenariusz: ' + c.scenario });\n"
