@@ -44,7 +44,7 @@ flowchart LR
 ### Kluczowe zasady architektoniczne
 1. **1 zakladka Node-RED = 1 agent** (`mqtt in -> function -> mqtt out`). Kazdy agent trzyma tylko swoj lokalny stan (`context.get/set`).
 2. **Brak wywolan bezposrednich:** agenci nie znaja swoich adresow ani implementacji. W Czesci 2 (Wariant B) wylaczamy zakladki `Profil`, `Rekomendacje`, `Planowanie`, `Monitor` i podpinamy w ich miejsce agentow LLM w Pythonie (LangGraph) na **tych samych tematach MQTT**.
-3. **Cienki klient UI:** strona `http://localhost:1880/smarttour` jest serwowana wbudowanymi blokami Node-RED (`http in -> template -> http response` + `websocket in/out`, zero zewnetrznych paczek). Panel nic nie liczy - tylko wysyla komendy i renderuje to, co przeleci przez Mosquitto.
+3. **Cienki klient UI:** strona `http://localhost:1880/smarttour` jest serwowana wbudowanymi blokami Node-RED (`http in -> file in (/import/panel.html) -> http response` + `websocket in/out`, zero zewnetrznych paczek). Dzieki temu `smarttour-v1/panel.html` mozna edytowac na zywo i odswiezac `F5` bez restartu Dockera. Panel nic nie liczy - tylko wysyla komendy i renderuje to, co przeleci przez Mosquitto.
 4. **Osobne polaczenie MQTT dla podgladu:** zakladki `Panel (UI)` i `Podglad` subskrybuja `smarttour/#` na **oddzielnych klientach brokera** (`Mosquitto (panel)` i `Mosquitto (podglad)`). Wspolne polaczenie z agentami powoduje w Node-RED dublowanie wiadomosci.
 
 ---
@@ -222,6 +222,7 @@ System korzysta z **3 darmowych, publicznych API** (zadne nie wymaga rejestracji
 
 ## 7. Gdzie jest kod (dla programisty)
 
-- `smarttour-v1/flows.json` - caly gotowy system uruchamiany przez Node-RED (wszystkie 8 agentow + Symulator + Uzytkownik + zakładka `Panel (UI)`).
+- `smarttour-v1/flows.json` - logika wszystkich 8 agentow, Symulatora, Uzytkownika i zakladki `Panel (UI)` (Node-RED).
+- `smarttour-v1/panel.html` - osobny plik z calym interfejsem (HTML + CSS + JS, mapy Leaflet/OSRM, 2 taby). Czytany przez kontener na zywo z `/import/panel.html` (po zmianie wystarczy `F5` w przegladarce).
 - `smarttour-v1/docker-compose.yml` i `mosquitto.conf` - konfiguracja Dockera (Mosquitto na `1883`, Node-RED na `1880`).
-- *(W repozytorium zrodlowym w `narzedzia/`: `panel.html` to zrodlo UI, a `dodaj_panel.py` generuje `flows.json`.)*
+- *(W repozytorium zrodlowym w `narzedzia/`: `panel.html` i `dodaj_panel.py` sluza do regeneracji obu plikow w `smarttour-v1/`.)*

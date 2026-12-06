@@ -388,6 +388,8 @@ if _m:
             "lon": float(_get(r"lon:\s*([0-9.]+)")),
         })
 HTML = HTML.replace("/*__INITIAL_CATALOG__*/[]", json.dumps(_init_cat, ensure_ascii=False))
+PANEL_DST = DST.with_name("panel.html")
+PANEL_DST.write_text(HTML, encoding="utf-8")
 
 crowd = next(n for n in flows if n.get("name") == "agent tłumu i transportu")
 cf = crowd["func"]
@@ -658,13 +660,14 @@ nodes = [
      "clientid": "", "autoConnect": True, "usetls": False, "protocolVersion": "4", "keepalive": "60",
      "cleansession": True, "autoUnsubscribe": True, "birthTopic": "", "closeTopic": "", "willTopic": ""},
     {"id": "st_ui_wsl", "type": "websocket-listener", "path": "/ws/smarttour", "wholemsg": "false"},
-    {"id": "st_ui_c1", "type": "comment", "z": TAB, "name": "1. Strona: http://localhost:1880/smarttour", "info": "", "x": 230, "y": 40, "wires": []},
+    {"id": "st_ui_c1", "type": "comment", "z": TAB, "name": "1. Strona: http://localhost:1880/smarttour (czyta /import/panel.html na zywo)", "info": "", "x": 300, "y": 40, "wires": []},
     {"id": "st_ui_http", "type": "http in", "z": TAB, "name": "GET /smarttour", "url": "/smarttour", "method": "get",
-     "upload": False, "swaggerDoc": "", "x": 160, "y": 80, "wires": [["st_ui_tpl"]]},
-    {"id": "st_ui_tpl", "type": "template", "z": TAB, "name": "strona panelu", "field": "payload", "fieldType": "msg",
-     "format": "html", "syntax": "plain", "template": HTML, "output": "str", "x": 380, "y": 80, "wires": [["st_ui_hres"]]},
+     "upload": False, "swaggerDoc": "", "x": 160, "y": 80, "wires": [["st_ui_file"]]},
+    {"id": "st_ui_file", "type": "file in", "z": TAB, "name": "czytaj panel.html", "filename": "/import/panel.html",
+     "filenameType": "str", "format": "utf8", "chunk": False, "sendError": False, "encoding": "utf8",
+     "allProps": False, "x": 380, "y": 80, "wires": [["st_ui_hres"]]},
     {"id": "st_ui_hres", "type": "http response", "z": TAB, "name": "", "statusCode": "",
-     "headers": {"content-type": "text/html; charset=utf-8"}, "x": 570, "y": 80, "wires": []},
+     "headers": {"content-type": "text/html; charset=utf-8"}, "x": 580, "y": 80, "wires": []},
 
     {"id": "st_ui_c2", "type": "comment", "z": TAB, "name": "2. Przyciski ze strony -> te same bloki co inject", "info": "", "x": 250, "y": 140, "wires": []},
     {"id": "st_ui_wsin", "type": "websocket in", "z": TAB, "name": "komendy z panelu", "server": "st_ui_wsl", "client": "",
