@@ -16,16 +16,57 @@
   }
   * { box-sizing: border-box; }
   body { margin: 0; font-family: "Segoe UI", system-ui, sans-serif; background: var(--tlo); color: var(--tekst); }
-  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 18px; background: #0f172a; color: #fff; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 18px; background: #0f172a; color: #fff; }
+  .hleft { display: flex; align-items: center; gap: 18px; }
   header h1 { margin: 0; font-size: 18px; font-weight: 600; }
-  header h1 span { color: #94a3b8; font-weight: 400; font-size: 14px; margin-left: 8px; }
+  header h1 span { color: #94a3b8; font-weight: 400; font-size: 14px; margin-left: 6px; }
+  .tabs { display: flex; gap: 4px; background: #1e293b; padding: 3px; border-radius: 8px; }
+  .tabs button { font: inherit; font-size: 12.5px; padding: 5px 12px; border: none; border-radius: 6px; background: transparent; color: #cbd5e1; cursor: pointer; font-weight: 500; }
+  .tabs button.on { background: var(--sterowanie); color: #fff; font-weight: 600; }
   .hbar { display: flex; align-items: center; gap: 8px; }
   .hbtn { font: inherit; font-size: 12px; padding: 5px 10px; border-radius: 7px; border: 1px solid #334155; background: #1e293b; color: #e2e8f0; cursor: pointer; }
   .hbtn:hover { background: #334155; }
   #conn { font-size: 12px; padding: 4px 10px; border-radius: 12px; background: #7f1d1d; }
   #conn.ok { background: #166534; }
 
-  /* Duzy, wyrazny zegar nad osia czasu */
+  .view { display: none; padding: 12px; height: calc(100vh - 48px); }
+  .view.on { display: grid; gap: 12px; }
+  #tab-plan.on { grid-template-columns: 220px 1fr 315px; }
+  #tab-sim.on { grid-template-columns: 430px 1fr; }
+
+  section { background: var(--karta); border-radius: 10px; padding: 13px; box-shadow: 0 1px 3px rgba(0,0,0,.08); overflow: auto; }
+  h2 { font-size: 11.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--szary); margin: 0 0 7px; }
+  h2:not(:first-child) { margin-top: 14px; }
+
+  /* Kontrolki */
+  .toggle { display: flex; gap: 5px; margin-bottom: 7px; }
+  .toggle button { flex: 1; text-align: center; padding: 6px 5px; font-size: 12.5px; }
+  button, select, input[type=text] { font: inherit; font-size: 12.5px; border: 1px solid var(--linia); background: #fff; border-radius: 7px; padding: 6px 8px; text-align: left; }
+  button { cursor: pointer; }
+  button:hover { background: #f8fafc; border-color: #cbd5e1; }
+  .toggle button.on { background: #0f172a; color: #fff; border-color: #0f172a; }
+  .sliders { display: grid; gap: 5px; padding: 9px; background: #f8fafc; border: 1px solid var(--linia); border-radius: 8px; margin-bottom: 9px; }
+  .srow { display: grid; grid-template-columns: 82px 1fr 26px; align-items: center; gap: 6px; font-size: 12px; color: #334155; }
+  .srow input[type=range] { width: 100%; accent-color: #0f172a; cursor: pointer; margin: 0; }
+  .srow span { text-align: right; font-variant-numeric: tabular-nums; color: var(--szary); font-size: 11px; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 7px; }
+  .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-bottom: 7px; }
+  .field { display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: var(--szary); }
+  .chk { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12.5px; margin-bottom: 8px; }
+  .chk label { display: flex; align-items: center; gap: 6px; cursor: pointer; user-select: none; }
+  .chk input { accent-color: #0f172a; width: 15px; height: 15px; cursor: pointer; }
+  .chk select { padding: 3px 6px; font-size: 12px; }
+  .primary { width: 100%; background: var(--sterowanie); color: #fff; border: none; font-weight: 600; text-align: center; padding: 9px; font-size: 13.5px; }
+  .primary:hover { background: var(--sterowanie); filter: brightness(1.07); }
+  .darkbtn { width: 100%; background: #0f172a; color: #fff; border: none; text-align: center; font-weight: 600; padding: 7px; }
+  .darkbtn:hover { background: #1e293b; }
+  .bluebtn { width: 100%; border-color: var(--dane); background: var(--dane-bg); color: #1e3a8a; font-weight: 600; text-align: center; margin-top: 6px; }
+  .mutedbtn { width: 100%; margin-top: 6px; text-align: center; color: var(--szary); }
+  .box { display: grid; gap: 6px; padding: 9px; background: #f8fafc; border: 1px solid var(--linia); border-radius: 8px; margin-bottom: 9px; }
+  .scen { display: grid; gap: 5px; }
+  .scen button.last { border-color: var(--sterowanie); background: var(--sterowanie-bg); }
+
+  /* Zegar nad osia czasu */
   .clkbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 12px; background: #f8fafc; border: 1px solid var(--linia); border-radius: 9px; margin-bottom: 6px; }
   .clkleft { display: flex; align-items: center; gap: 10px; }
   #clkVal { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; color: #0f172a; letter-spacing: .02em; }
@@ -35,42 +76,10 @@
   .clkbtns .b30 { background: #334155; }
   .clkbtns .b30:hover { background: #334155; filter: brightness(1.15); }
 
-  main { display: grid; grid-template-columns: 265px 1fr 315px; gap: 12px; padding: 12px; height: calc(100vh - 48px); }
-  section { background: var(--karta); border-radius: 10px; padding: 13px; box-shadow: 0 1px 3px rgba(0,0,0,.08); overflow: auto; }
-  h2 { font-size: 11.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--szary); margin: 0 0 7px; }
-  h2:not(:first-child) { margin-top: 13px; }
-
-  /* Lewa kolumna */
-  .toggle { display: flex; gap: 5px; margin-bottom: 7px; }
-  .toggle button { flex: 1; text-align: center; padding: 6px 5px; font-size: 12.5px; }
-  button, select { font: inherit; font-size: 12.5px; border: 1px solid var(--linia); background: #fff; border-radius: 7px; padding: 6px 8px; cursor: pointer; text-align: left; }
-  button:hover { background: #f8fafc; border-color: #cbd5e1; }
-  .toggle button.on { background: #0f172a; color: #fff; border-color: #0f172a; }
-  details { margin-bottom: 8px; border: 1px solid var(--linia); border-radius: 7px; background: #f8fafc; }
-  details summary { padding: 6px 9px; font-size: 12px; color: #334155; cursor: pointer; user-select: none; }
-  .sliders { display: grid; gap: 4px; padding: 4px 8px 8px; }
-  .srow { display: grid; grid-template-columns: 76px 1fr 24px; align-items: center; gap: 6px; font-size: 12px; color: #334155; }
-  .srow input[type=range] { width: 100%; accent-color: #0f172a; cursor: pointer; margin: 0; }
-  .srow span { text-align: right; font-variant-numeric: tabular-nums; color: var(--szary); font-size: 11px; }
-  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 7px; }
-  .field { display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: var(--szary); }
-  .chk { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12.5px; margin-bottom: 8px; }
-  .chk label { display: flex; align-items: center; gap: 6px; cursor: pointer; user-select: none; }
-  .chk input { accent-color: #0f172a; width: 15px; height: 15px; cursor: pointer; }
-  .chk select { padding: 3px 6px; font-size: 12px; }
-  #btnPlan { width: 100%; background: var(--sterowanie); color: #fff; border: none; font-weight: 600; text-align: center; padding: 9px; font-size: 13.5px; }
-  #btnPlan:hover { filter: brightness(1.07); }
-  .wbox { display: grid; gap: 6px; padding: 8px; background: #f8fafc; border: 1px solid var(--linia); border-radius: 8px; margin-bottom: 8px; }
-  .wbox select { width: 100%; }
-  #btnWeather { width: 100%; background: #0f172a; color: #fff; border: none; text-align: center; font-weight: 600; padding: 7px; }
-  .scen { display: grid; gap: 5px; }
-  .scen button.last { border-color: var(--sterowanie); background: var(--sterowanie-bg); }
-  #btnOpenMeteo { width: 100%; margin-top: 7px; border-color: var(--dane); background: var(--dane-bg); color: #1e3a8a; font-weight: 600; text-align: center; }
-  #btnReset { width: 100%; margin-top: 6px; text-align: center; color: var(--szary); }
-
-  /* Srodek: Wariant 2 (domyslny) + Wariant 1 (body.split) */
+  /* Srodek tab 1 */
   #center { display: flex; flex-direction: column; }
-  #banner { border-radius: 8px; padding: 9px 13px; font-size: 14.5px; line-height: 1.35; background: var(--otoczenie-bg); color: var(--szary); margin-bottom: 9px; }
+  #center > #banner, #center > .clkbar, #center > #axis, #center > .ticks, #center > #metrics { flex-shrink: 0; }
+  #banner { border-radius: 8px; padding: 9px 13px; font-size: 14.5px; line-height: 1.35; background: var(--otoczenie-bg); color: var(--szary); margin-bottom: 8px; }
   #banner.ready { background: var(--decyzje-bg); color: #14532d; }
   #banner.replan { background: #fef9c3; color: #713f12; border-left: 4px solid #eab308; }
   #banner.info { background: var(--otoczenie-bg); color: #334155; border-left: 4px solid #94a3b8; }
@@ -83,21 +92,24 @@
   body.split #planWrap { overflow: auto; padding-right: 2px; }
   body.split #plan { grid-template-columns: 1fr; }
 
-  .maphead, .dayhead { display: flex; justify-content: space-between; align-items: baseline; }
+  .maphead { display: flex; justify-content: space-between; align-items: baseline; }
   #routeInfo, #profileLabel { font-size: 12px; color: var(--szary); }
-  #map { height: 40vh; min-height: 290px; max-height: 420px; border-radius: 9px; border: 1px solid var(--linia); margin: 4px 0 4px; background: #e2e8f0; z-index: 1; }
-  #map.offline { height: auto; min-height: 0; padding: 12px; text-align: center; font-size: 13px; color: var(--szary); }
+  #map { height: 42vh; min-height: 300px; max-height: 440px; border-radius: 9px; border: 1px solid var(--linia); margin: 4px 0 4px; background: #e2e8f0; z-index: 1; }
+  #map.offline, #simMap.offline { height: auto; min-height: 0; padding: 14px; text-align: center; font-size: 13px; color: var(--szary); }
   .pin { width: 26px; height: 26px; border-radius: 50%; color: #fff; font: 700 12px/22px "Segoe UI", sans-serif; text-align: center; border: 2px solid #fff; box-shadow: 0 2px 5px rgba(0,0,0,.35); }
   .pin.in { background: var(--dane); }
   .pin.out { background: #f59e0b; }
   .pin.rest { background: #9333ea; }
   .pin.new { box-shadow: 0 0 0 3px #16a34a, 0 2px 6px rgba(0,0,0,.35); }
   .pin.rem { background: #dc2626; font-size: 11px; opacity: .85; }
-  .pin.cat { width: 11px; height: 11px; background: #64748b; border: 2px solid #fff; opacity: .7; }
-  .pop-btns { display: flex; gap: 6px; margin-top: 8px; }
-  .pop-btns button { font-size: 12px; padding: 5px 8px; border-radius: 6px; }
+  .pin.cat { width: 11px; height: 11px; background: #64748b; border: 2px solid #fff; opacity: .75; }
+  .pin.simdot { width: 14px; height: 14px; border: 2px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,.35); }
+  .pop-btns { display: flex; gap: 5px; margin-top: 7px; }
+  .pop-btns button { font-size: 11.5px; padding: 4px 7px; border-radius: 6px; }
   .pop-btns .b-cr { border-color: #f59e0b; background: #fef3c7; }
   .pop-btns .b-cl { border-color: #ef4444; background: #fee2e2; }
+  .pop-hrs { display: flex; align-items: center; gap: 4px; margin-top: 6px; font-size: 11px; color: #475569; }
+  .pop-hrs select { font-size: 11px; padding: 2px 4px; }
 
   #axis { position: relative; height: 32px; background: #f8fafc; border: 1px solid var(--linia); border-radius: 7px; margin: 4px 0 2px; overflow: hidden; }
   #axis .seg { position: absolute; top: 4px; bottom: 4px; border-radius: 4px; font-size: 11px; color: #fff; padding: 2px 5px; overflow: hidden; white-space: nowrap; }
@@ -157,71 +169,55 @@
   #log .det { color: var(--szary); font-size: 10.5px; }
   #log pre.raw { display: none; margin: 5px 0 2px; padding: 6px; background: #0f172a; color: #e2e8f0; border-radius: 6px; font-size: 10.5px; overflow: auto; max-height: 180px; white-space: pre-wrap; word-break: break-word; }
   #log > div.open pre.raw { display: block; }
+
+  /* Tab 2: kwadratowa mapa symulatora */
+  #simMapSec { display: flex; flex-direction: column; align-items: center; }
+  .simtop { width: 100%; display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+  #simCoords { font-family: Consolas, monospace; font-size: 12px; color: var(--szary); }
+  #simMap { width: min(100%, calc(100vh - 125px)); aspect-ratio: 1 / 1; border-radius: 10px; border: 1px solid var(--linia); background: #e2e8f0; z-index: 1; }
+  .legend { display: flex; gap: 14px; font-size: 12px; color: var(--szary); margin-top: 8px; }
+  .legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
 </style>
 </head>
 <body>
 <header>
-  <h1>SmartTour <span>Gdańsk</span></h1>
+  <div class="hleft">
+    <h1>SmartTour <span>Gdańsk</span></h1>
+    <div class="tabs">
+      <button class="on" data-tab="plan">Plan dnia</button>
+      <button data-tab="sim">Konfiguracja i Symulator</button>
+    </div>
+  </div>
   <div class="hbar">
     <button class="hbtn" id="btnLayout">Układ: Góra / Dół</button>
     <div id="conn">łączenie...</div>
   </div>
 </header>
-<main>
-  <!-- LEWA KOLUMNA -->
+
+<!-- TAB 1: PLAN DNIA -->
+<div class="view on" id="tab-plan">
   <section>
     <h2>Profil</h2>
     <div class="toggle">
       <button data-profile="rodzina" class="on">Rodzina</button>
       <button data-profile="para">Para</button>
     </div>
-    <details>
-      <summary>Dostosuj wagi</summary>
-      <div class="sliders" id="sliders"></div>
-    </details>
-
-    <h2>Plan</h2>
+    <h2>Transport</h2>
     <div class="toggle">
       <button data-transport="walk" class="on">Pieszo</button>
       <button data-transport="bike">Rower</button>
       <button data-transport="car">Auto</button>
     </div>
-    <div class="row2">
-      <label class="field">Od<select id="dayFrom"></select></label>
-      <label class="field">Do<select id="dayTo"></select></label>
-    </div>
-    <div class="chk">
-      <label><input type="checkbox" id="chkLunch" checked> 🍽️ Obiad ok.</label>
-      <select id="lunchHour"></select>
-    </div>
-    <button id="btnPlan">Zaplanuj dzień</button>
+    <button class="primary" id="btnPlanQuick">Zaplanuj dzień</button>
 
-    <h2>Pogoda</h2>
-    <div class="wbox">
-      <select id="wType">
-        <option value="rain_probability:35">🌧️ Mżawka (35%)</option>
-        <option value="rain_probability:70" selected>🌧️ Deszcz (70%)</option>
-        <option value="rain_probability:95">⛈️ Ulewa (95%)</option>
-        <option value="temperature:27">🏖️ Plażowo (27°C)</option>
-        <option value="temperature:31">🔥 Upał (31°C)</option>
-        <option value="temperature:36">🌋 Skwar (36°C)</option>
-        <option value="pm10:140">🏭 Smog (PM10 140)</option>
-        <option value="wind:65">💨 Silny wiatr (65 km/h)</option>
-      </select>
-      <div class="row2" style="margin:0">
-        <label class="field">Od<select id="wFrom"></select></label>
-        <label class="field">Do<select id="wTo"></select></label>
-      </div>
-      <button id="btnWeather">Zastosuj pogodę</button>
-    </div>
-
-    <h2>Zdarzenia</h2>
-    <div class="scen" id="scen"></div>
-    <button id="btnOpenMeteo">🌐 Pogoda Open-Meteo</button>
-    <button id="btnReset">Reset</button>
+    <h2>Szybkie zdarzenia</h2>
+    <div class="scen" id="scenQuick"></div>
+    <button class="bluebtn" id="btnOpenMeteoQuick">🌐 Open-Meteo</button>
+    <button class="mutedbtn" id="btnResetQuick">Reset</button>
+    <button class="mutedbtn" id="btnGoSim">Więcej opcji &rarr;</button>
   </section>
 
-  <!-- SRODEK -->
   <section id="center">
     <div id="banner"><small>Status</small>Wybierz opcje i zaplanuj dzień.</div>
     <div class="clkbar">
@@ -250,7 +246,6 @@
     <div id="metrics"></div>
   </section>
 
-  <!-- PRAWA KOLUMNA -->
   <section>
     <h2>Agenci</h2>
     <div class="layer l-sterowanie"><div>Sterowanie</div><div class="lamps"><span class="lamp" id="a-coordinator">Koordynator</span><span class="lamp" id="a-monitor">Monitor</span></div></div>
@@ -261,9 +256,91 @@
     <h2>Ruch MQTT</h2>
     <div id="log"></div>
   </section>
-</main>
+</div>
+
+<!-- TAB 2: KONFIGURACJA I SYMULATOR -->
+<div class="view" id="tab-sim">
+  <section>
+    <h2>Profil i wagi</h2>
+    <div class="toggle">
+      <button data-profile="rodzina" class="on">Rodzina</button>
+      <button data-profile="para">Para</button>
+    </div>
+    <div class="sliders" id="sliders"></div>
+
+    <h2>Parametry dnia</h2>
+    <div class="toggle">
+      <button data-transport="walk" class="on">Pieszo</button>
+      <button data-transport="bike">Rower</button>
+      <button data-transport="car">Auto</button>
+    </div>
+    <div class="row2">
+      <label class="field">Od<select id="dayFrom"></select></label>
+      <label class="field">Do<select id="dayTo"></select></label>
+    </div>
+    <div class="chk">
+      <label><input type="checkbox" id="chkLunch" checked> 🍽️ Obiad ok.</label>
+      <select id="lunchHour"></select>
+    </div>
+    <button class="primary" id="btnPlanFull">Zaplanuj dzień i pokaż plan</button>
+
+    <h2>Pogoda</h2>
+    <div class="box">
+      <select id="wType">
+        <option value="rain_probability:35">🌧️ Mżawka (35%)</option>
+        <option value="rain_probability:70" selected>🌧️ Deszcz (70%)</option>
+        <option value="rain_probability:95">⛈️ Ulewa (95%)</option>
+        <option value="temperature:27">🏖️ Plażowo (27°C)</option>
+        <option value="temperature:31">🔥 Upał (31°C)</option>
+        <option value="temperature:36">🌋 Skwar (36°C)</option>
+        <option value="pm10:140">🏭 Smog (PM10 140)</option>
+        <option value="wind:65">💨 Silny wiatr (65 km/h)</option>
+      </select>
+      <div class="row2" style="margin:0">
+        <label class="field">Od<select id="wFrom"></select></label>
+        <label class="field">Do<select id="wTo"></select></label>
+      </div>
+      <button class="darkbtn" id="btnWeather">Zastosuj pogodę</button>
+      <button class="bluebtn" id="btnOpenMeteo" style="margin:0">🌐 Pobierz z Open-Meteo</button>
+    </div>
+
+    <h2>Strefa imprezy / tłoku</h2>
+    <div class="box">
+      <input type="text" id="zName" value="Impreza na Długim Targu" placeholder="Nazwa wydarzenia">
+      <div class="row3" style="margin:0">
+        <label class="field">Promień
+          <select id="zRad">
+            <option value="0.2">200 m</option>
+            <option value="0.35" selected>350 m</option>
+            <option value="0.6">600 m</option>
+            <option value="1.0">1 km</option>
+          </select>
+        </label>
+        <label class="field">Od<select id="zFrom"></select></label>
+        <label class="field">Do<select id="zTo"></select></label>
+      </div>
+      <button class="darkbtn" id="btnZone">Postaw strefę tłoku</button>
+    </div>
+    <button class="mutedbtn" id="btnReset">Reset zdarzeń</button>
+  </section>
+
+  <section id="simMapSec">
+    <div class="simtop">
+      <h2>Mapa miejsc (56) i stref</h2>
+      <div id="simCoords">punkt strefy: 54.3488, 18.6535</div>
+    </div>
+    <div id="simMap"></div>
+    <div class="legend">
+      <span><i class="dot" style="background:#2563eb"></i> pod dachem</span>
+      <span><i class="dot" style="background:#f59e0b"></i> plener</span>
+      <span><i class="dot" style="background:#9333ea"></i> restauracja</span>
+      <span><i class="dot" style="background:#dc2626"></i> strefa tłoku</span>
+    </div>
+  </section>
+</div>
 
 <script>
+const INITIAL_CATALOG = /*__INITIAL_CATALOG__*/[];
 const PRESETS = {
   rodzina: { historia: 0.8, sztuka: 0.5, natura: 0.6, plaza: 0.5, gastronomia: 0.6, rozrywka: 0.4 },
   para:    { historia: 0.5, sztuka: 0.7, natura: 0.5, plaza: 0.8, gastronomia: 0.8, rozrywka: 0.9 }
@@ -272,11 +349,13 @@ const CATS = [
   ['historia', 'Historia'], ['sztuka', 'Sztuka'], ['natura', 'Natura'],
   ['plaza', 'Plaża'], ['gastronomia', 'Gastronomia'], ['rozrywka', 'Rozrywka']
 ];
-const SCENARIOS = [
-  ['tlok', '👥 Tłok w Hali Targowej'],
+const QUICK_SCEN = [
+  ['deszcz', '🌧️ Deszcz od 12:00'],
+  ['upal', '🔥 Upał 12:00-16:00'],
+  ['tlok', '👥 Tłok w Hali'],
   ['zamkniecie', '🚧 Zamknięty Żuraw'],
   ['festiwal', '🎵 Festiwal 14:00-18:00'],
-  ['impreza', '🏟️ Impreza na Długim Targu (350 m)']
+  ['impreza', '🏟️ Impreza 350 m']
 ];
 const NAMES = { user: 'Użytkownik', simulator: 'Symulator', coordinator: 'Koordynator', monitor: 'Monitor', profile: 'Profil',
   weather: 'Pogoda', attractions: 'Atrakcje', crowd: 'Tłum', recommend: 'Rekomendacje', planner: 'Planowanie' };
@@ -288,6 +367,7 @@ const OSRM_PROF = { walk: 'foot', bike: 'bike', car: 'driving' };
 const $ = id => document.getElementById(id);
 const toMin = s => Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5));
 const pad2 = n => String(n).padStart(2, '0');
+const fmtMin = m => pad2(Math.floor(m / 60)) + ':' + pad2(m % 60);
 
 let profile = 'rodzina';
 let weights = Object.assign({}, PRESETS.rodzina);
@@ -302,11 +382,13 @@ let count = 0;
 let alertTimer = null;
 let ws;
 let map = null, mapLayer = null, routeReq = 0;
+let simMap = null, simLayer = null, simPreview = null;
+let zoneLat = 54.3488, zoneLon = 18.6535;
 let flashQueue = [], flashRunning = false;
 
 // ---------- Selecty godzin ----------
-function fillHours(sel, minH, maxH, def) {
-  let h = '';
+function fillHours(sel, minH, maxH, def, anyLabel) {
+  let h = anyLabel ? '<option value="">' + anyLabel + '</option>' : '';
   for (let i = minH; i <= maxH; i++) h += '<option value="' + i + '"' + (i === def ? ' selected' : '') + '>' + pad2(i) + ':00</option>';
   sel.innerHTML = h;
 }
@@ -315,7 +397,26 @@ fillHours($('dayTo'), 13, 22, 18);
 fillHours($('lunchHour'), 12, 18, 13);
 fillHours($('wFrom'), 8, 22, 12);
 fillHours($('wTo'), 9, 23, 18);
+fillHours($('zFrom'), 8, 22, -1, 'Teraz');
+fillHours($('zTo'), 9, 23, -1, 'Teraz');
 $('chkLunch').onchange = () => { $('lunchHour').disabled = !$('chkLunch').checked; };
+
+// ---------- Przelaczanie tabow ----------
+function switchTab(name) {
+  document.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === name));
+  $('tab-plan').classList.toggle('on', name === 'plan');
+  $('tab-sim').classList.toggle('on', name === 'sim');
+  $('btnLayout').style.display = name === 'plan' ? '' : 'none';
+  setTimeout(() => {
+    if (name === 'plan' && map) map.invalidateSize();
+    if (name === 'sim') {
+      if (!simMap) initSimMap();
+      if (simMap) { simMap.invalidateSize(); renderSimPreview(); }
+    }
+  }, 60);
+}
+document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => switchTab(b.dataset.tab));
+$('btnGoSim').onclick = () => switchTab('sim');
 
 // ---------- Suwaki profilu ----------
 function renderSliders() {
@@ -333,15 +434,14 @@ function renderSliders() {
   });
 }
 
-// ---------- Toggle layoutu (Wariant 2 <-> Wariant 1) ----------
+// ---------- Toggle layoutu ----------
 $('btnLayout').onclick = () => {
   const split = document.body.classList.toggle('split');
   $('btnLayout').textContent = split ? 'Układ: Obok siebie' : 'Układ: Góra / Dół';
   setTimeout(() => { if (map) map.invalidateSize(); }, 80);
 };
 
-// ---------- Zegar reczny (+30m / +1h) ----------
-const fmtMin = m => pad2(Math.floor(m / 60)) + ':' + pad2(m % 60);
+// ---------- Zegar reczny ----------
 function setClockMin(m) {
   nowMin = Math.max(dayFromMin, Math.min(dayToMin, m));
   $('clkVal').textContent = fmtMin(nowMin);
@@ -356,34 +456,84 @@ function tick(delta) {
 $('btnTick30').onclick = () => tick(30);
 $('btnTick').onclick = () => tick(60);
 
-// ---------- Mapa (Leaflet + OSRM po moveend) ----------
+// ---------- Mapy ----------
 function initMap() {
   if (typeof L === 'undefined') {
-    $('map').className = 'offline';
-    $('map').textContent = 'Mapa niedostępna offline.';
+    $('map').className = 'offline'; $('map').textContent = 'Mapa niedostępna offline.';
     return;
   }
   map = L.map('map', { zoomControl: true }).setView([54.355, 18.653], 13);
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 18, attribution: '&copy; OpenStreetMap'
-  }).addTo(map);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '&copy; OpenStreetMap' }).addTo(map);
   mapLayer = L.layerGroup().addTo(map);
 }
+function initSimMap() {
+  if (typeof L === 'undefined') {
+    $('simMap').className = 'offline'; $('simMap').textContent = 'Mapa niedostępna offline.';
+    return;
+  }
+  simMap = L.map('simMap', { zoomControl: true }).setView([54.368, 18.635], 12);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '&copy; OpenStreetMap' }).addTo(simMap);
+  simLayer = L.layerGroup().addTo(simMap);
+  simPreview = L.layerGroup().addTo(simMap);
+  renderSimCatalog();
+  renderSimPreview();
+  simMap.on('click', e => {
+    zoneLat = Number(e.latlng.lat.toFixed(4));
+    zoneLon = Number(e.latlng.lng.toFixed(4));
+    $('simCoords').textContent = 'punkt strefy: ' + zoneLat + ', ' + zoneLon;
+    renderSimPreview();
+  });
+}
+function renderSimPreview() {
+  if (!simPreview) return;
+  simPreview.clearLayers();
+  const rad = Number($('zRad').value) * 1000;
+  L.circle([zoneLat, zoneLon], {
+    radius: rad, color: '#dc2626', weight: 2, fillColor: '#ef4444', fillOpacity: 0.16, dashArray: '6 4'
+  }).addTo(simPreview);
+}
+$('zRad').onchange = renderSimPreview;
+
+function renderSimCatalog() {
+  if (!simLayer) return;
+  simLayer.clearLayers();
+  const list = (plan && plan.catalog && plan.catalog.length) ? plan.catalog : INITIAL_CATALOG;
+  list.filter(a => a.lat && a.lon).forEach(a => {
+    const cls = a.subtype === 'restaurant' ? 'rest' : (a.indoor ? 'in' : 'out');
+    L.marker([a.lat, a.lon], { icon: pinIcon('simdot ' + cls, '') })
+      .bindPopup(popupHtml(a, '', true)).addTo(simLayer);
+  });
+}
 function pinIcon(cls, txt) {
-  const sz = cls === 'cat' ? [11, 11] : [26, 26];
+  const sz = cls.includes('cat') ? [11, 11] : (cls.includes('simdot') ? [14, 14] : [26, 26]);
   return L.divIcon({ className: '', html: '<div class="pin ' + cls + '">' + txt + '</div>', iconSize: sz, iconAnchor: [sz[0] / 2, sz[1] / 2] });
 }
-function popupHtml(a, sub) {
+function hourOpts(def) {
+  let h = '<option value="">Teraz</option>';
+  for (let i = 8; i <= 22; i++) h += '<option value="' + i + '"' + (i === def ? ' selected' : '') + '>' + pad2(i) + ':00</option>';
+  return h;
+}
+function popupHtml(a, sub, withHours) {
+  const hrs = withHours
+    ? '<div class="pop-hrs">Tłok: <select id="pf-' + a.id + '">' + hourOpts() + '</select>-<select id="pt-' + a.id + '">' + hourOpts() + '</select></div>'
+    : '';
   return '<b>' + esc(a.name) + '</b><br><span style="color:#64748b;font-size:12px">' +
     (a.indoor ? '🏛️ pod dachem' : '🌳 plener') + ' · ' + (TYPES[a.type] || a.type) + (sub ? '<br>' + esc(sub) : '') +
-    '</span><div class="pop-btns">' +
-    '<button class="b-cr" onclick="mapAction(\'crowd\',\'' + a.id + '\')">👥 Zatłocz (95%)</button>' +
-    '<button class="b-cl" onclick="mapAction(\'close\',\'' + a.id + '\')">🚧 Zamknij</button></div>';
+    '</span>' + hrs + '<div class="pop-btns">' +
+    '<button class="b-cr" onclick="mapAction(\'crowd\',\'' + a.id + '\',' + (withHours ? 'true' : 'false') + ')">👥 Zatłocz (95%)</button>' +
+    '<button class="b-cl" onclick="mapAction(\'close\',\'' + a.id + '\',false)">🚧 Zamknij</button></div>';
 }
-window.mapAction = function(cmd, id) {
+window.mapAction = function(cmd, id, readHours) {
+  let fromH = '', toH = '';
+  if (readHours && cmd === 'crowd') {
+    const sf = $('pf-' + id), st = $('pt-' + id);
+    if (sf && st && sf.value !== '' && st.value !== '') { fromH = sf.value; toH = st.value; }
+  }
   if (map) map.closePopup();
+  if (simMap) simMap.closePopup();
   markScenario(null);
-  send({ cmd: cmd, id: id });
+  send({ cmd: cmd, id: id, fromH: fromH, toH: toH });
+  if ($('tab-sim').classList.contains('on')) switchTab('plan');
 };
 async function drawRoute(pts, mode, expectedReq) {
   if (expectedReq !== routeReq) return;
@@ -421,14 +571,14 @@ function renderMap(diff) {
     L.circle([z.lat, z.lon], {
       radius: z.crowd_radius_km * 1000, color: '#dc2626', weight: 2,
       fillColor: '#ef4444', fillOpacity: 0.16, dashArray: '6 4'
-    }).bindPopup('<b>' + esc(z.name) + '</b><br>Promień ' + Math.round(z.crowd_radius_km * 1000) + ' m (+' + Math.round(z.crowd_boost * 100) + '% tłoku)').addTo(mapLayer);
+    }).bindPopup('<b>' + esc(z.name) + '</b><br>Promień ' + Math.round(z.crowd_radius_km * 1000) + ' m' + (z.from ? ' (' + z.from + '-' + z.to + ')' : '')).addTo(mapLayer);
   });
   (plan.catalog || []).filter(a => !inPlan.has(a.id) && a.lat && a.lon).forEach(a => {
-    L.marker([a.lat, a.lon], { icon: pinIcon('cat', '') }).bindPopup(popupHtml(a, 'poza planem')).addTo(mapLayer);
+    L.marker([a.lat, a.lon], { icon: pinIcon('cat', '') }).bindPopup(popupHtml(a, 'poza planem', false)).addTo(mapLayer);
   });
   if (diff && prevPlan) {
     prevPlan.items.filter(o => !inPlan.has(o.id) && o.lat && o.lon).forEach(o => {
-      L.marker([o.lat, o.lon], { icon: pinIcon('rem', '✕') }).bindPopup(popupHtml(o, 'usunięte')).addTo(mapLayer);
+      L.marker([o.lat, o.lon], { icon: pinIcon('rem', '✕') }).bindPopup(popupHtml(o, 'usunięte', false)).addTo(mapLayer);
       bounds.push([o.lat, o.lon]);
     });
   }
@@ -437,11 +587,9 @@ function renderMap(diff) {
     const isNew = diff && prevPlan && !prevPlan.items.some(o => o.id === x.id);
     const baseCls = x.subtype === 'restaurant' ? 'rest' : (x.indoor ? 'in' : 'out');
     L.marker([x.lat, x.lon], { icon: pinIcon(baseCls + (isNew ? ' new' : ''), String(i + 1)), zIndexOffset: 500 })
-      .bindPopup(popupHtml(x, x.start + '-' + x.end)).addTo(mapLayer);
+      .bindPopup(popupHtml(x, x.start + '-' + x.end, false)).addTo(mapLayer);
     bounds.push([x.lat, x.lon]);
   });
-
-  // Trasa rysowana dopiero po zakonczeniu zoomowania (moveend) + bezpieczny timer gdy widok sie nie zmienil
   const mode = plan.transport || transport;
   let started = false;
   const go = () => { if (started) return; started = true; drawRoute(pts, mode, myReq); };
@@ -467,18 +615,21 @@ function send(cmd) {
   ws.send(JSON.stringify(cmd));
 }
 
-// ---------- Przyciski ----------
-document.querySelectorAll('[data-profile]').forEach(b => b.onclick = () => {
-  profile = b.dataset.profile;
-  weights = Object.assign({}, PRESETS[profile]);
-  document.querySelectorAll('[data-profile]').forEach(x => x.classList.toggle('on', x === b));
+// ---------- Synchronizacja przyciskow miedzy tabami ----------
+function setProfile(p) {
+  profile = p;
+  weights = Object.assign({}, PRESETS[p]);
+  document.querySelectorAll('[data-profile]').forEach(x => x.classList.toggle('on', x.dataset.profile === p));
   renderSliders();
-});
-document.querySelectorAll('[data-transport]').forEach(b => b.onclick = () => {
-  transport = b.dataset.transport;
-  document.querySelectorAll('[data-transport]').forEach(x => x.classList.toggle('on', x === b));
-});
-$('btnPlan').onclick = () => {
+}
+function setTransport(t) {
+  transport = t;
+  document.querySelectorAll('[data-transport]').forEach(x => x.classList.toggle('on', x.dataset.transport === t));
+}
+document.querySelectorAll('[data-profile]').forEach(b => b.onclick = () => setProfile(b.dataset.profile));
+document.querySelectorAll('[data-transport]').forEach(b => b.onclick = () => setTransport(b.dataset.transport));
+
+function triggerPlan(goToPlanTab) {
   let fh = Number($('dayFrom').value), th = Number($('dayTo').value);
   if (th <= fh) { th = Math.min(22, fh + 4); $('dayTo').value = String(th); }
   dayFromMin = fh * 60; dayToMin = th * 60;
@@ -489,31 +640,50 @@ $('btnPlan').onclick = () => {
     from: pad2(fh) + ':00', to: pad2(th) + ':00',
     want_lunch: $('chkLunch').checked, lunch_hour: Number($('lunchHour').value), now: pad2(fh) + ':00'
   });
-};
+  if (goToPlanTab) switchTab('plan');
+}
+$('btnPlanQuick').onclick = () => triggerPlan(false);
+$('btnPlanFull').onclick = () => triggerPlan(true);
+
 $('btnWeather').onclick = () => {
   const [field, val] = $('wType').value.split(':');
   let fh = Number($('wFrom').value), th = Number($('wTo').value);
   if (th <= fh) th = Math.min(24, fh + 2);
-  markScenario(null);
-  badWindows = [];
+  markScenario(null); badWindows = [];
   send({ cmd: 'weather', field: field, value: Number(val), fromH: fh, toH: th });
+  switchTab('plan');
 };
-$('btnOpenMeteo').onclick = () => {
+$('btnZone').onclick = () => {
+  markScenario(null);
+  send({
+    cmd: 'zone', lat: zoneLat, lon: zoneLon, radiusKm: Number($('zRad').value),
+    fromH: $('zFrom').value, toH: $('zTo').value, name: $('zName').value.trim() || 'Impreza'
+  });
+  switchTab('plan');
+};
+function triggerOpenMeteo() {
   markScenario(null); badWindows = [];
   setBanner('info', 'Open-Meteo', 'Pobieranie aktualnej prognozy 24h dla Gdańska...');
   send({ cmd: 'openmeteo' });
-};
-$('btnReset').onclick = () => {
+  switchTab('plan');
+}
+$('btnOpenMeteo').onclick = triggerOpenMeteo;
+$('btnOpenMeteoQuick').onclick = triggerOpenMeteo;
+
+function triggerReset() {
   markScenario(null); badWindows = []; crowdZones = []; plan = null; prevPlan = null; replanSeen = false;
   setClockMin(Number($('dayFrom').value) * 60);
   renderPlan(); setBanner('', 'Status', 'Zresetowano zdarzenia.');
   send({ cmd: 'sim', scenario: 'reset' });
-};
-SCENARIOS.forEach(([id, label]) => {
+}
+$('btnReset').onclick = triggerReset;
+$('btnResetQuick').onclick = triggerReset;
+
+QUICK_SCEN.forEach(([id, label]) => {
   const b = document.createElement('button');
   b.textContent = label; b.dataset.scen = id;
   b.onclick = () => { markScenario(id); send({ cmd: 'sim', scenario: id }); };
-  $('scen').appendChild(b);
+  $('scenQuick').appendChild(b);
 });
 function markScenario(id) { document.querySelectorAll('[data-scen]').forEach(b => b.classList.toggle('last', b.dataset.scen === id)); }
 
@@ -568,14 +738,13 @@ function onAlert(a) {
   if (['rain', 'heat', 'smog', 'wind'].includes(a.alert)) { badWindows.push(a); renderAxis(); }
   clearTimeout(alertTimer);
   alertTimer = setTimeout(() => {
-    if (!replanSeen) setBanner('info', 'Monitor', 'Alert „' + (ALERTS[a.alert] || a.alert) + '” nie dotyczy planu ani profilu — bez zmian.');
+    if (!replanSeen) setBanner('info', 'Monitor', 'Alert „' + (ALERTS[a.alert] || a.alert) + '” nie dotyczy planu ani profilu (lub jest za daleko w czasie) — bez zmian.');
   }, 1200);
 }
 
 // ---------- Rysowanie ----------
 function setBanner(cls, label, text) { $('banner').className = cls; $('banner').innerHTML = '<small>' + label + '</small>' + esc(text); }
 function esc(s) { return String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]); }
-// Kolejka animacji lampek: widac kolejnosc fali (co 180 ms), kazda lampka swieci 2s
 function queueFlash(agent) {
   flashQueue.push(agent);
   if (flashRunning) return;
@@ -632,7 +801,7 @@ function renderPlan() {
 }
 function renderPlanCards(diff) {
   if (!plan) { $('plan').innerHTML = '<div id="empty">Brak planu</div>'; $('profileLabel').textContent = ''; return; }
-  $('profileLabel').textContent = plan.profile + ' · ' + (TR_LABEL[plan.transport] || plan.transport || 'auto') + (plan.want_lunch === false ? ' · bez obiadu' : ' · z obiadem');
+  $('profileLabel').textContent = plan.profile + ' · ' + (TR_LABEL[plan.transport] || plan.transport || 'auto') + (plan.want_lunch === false ? ' · bez obiadu' : ' · obiad ~' + (plan.lunch_hour || 13) + ':00');
   let h = '';
   plan.items.forEach((x, idx) => {
     let badge = '', cls = '';

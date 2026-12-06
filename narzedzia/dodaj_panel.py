@@ -3,6 +3,7 @@
 # Skrypt jest idempotentny: mozna go odpalac wiele razy (np. po zmianie panel.html).
 # Zrodlem flows jest zawsze Lab3/smarttour-lite/flows.json (archiwum), wynik idzie do Lab6/smarttour-v1/.
 import json
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -301,6 +302,25 @@ af = af.replace(
     "const open = ATTRACTIONS.concat(events.filter(e => !e.crowd_only)).filter(a =>\n    !closed.includes(a.id) && toMin(a.open) < toMin(w.to) && toMin(a.close) > toMin(w.from));"
 )
 atr["func"] = af
+
+# Wstrzykniecie pelnego katalogu 56 atrakcji na start panelu (do kwadratowej mapy w tabie Symulator)
+_m = re.search(r"const ATTRACTIONS = (\[.*?\]);", af, re.S)
+_init_cat = []
+if _m:
+    for line in _m.group(1).splitlines():
+        if "id:" not in line:
+            continue
+        _get = lambda pat: (re.search(pat, line).group(1) if re.search(pat, line) else None)
+        _init_cat.append({
+            "id": _get(r"id:\s*'([^']+)'"),
+            "name": _get(r"name:\s*'([^']+)'"),
+            "type": _get(r"type:\s*'([^']+)'"),
+            "subtype": _get(r"subtype:\s*'([^']+)'"),
+            "indoor": "indoor: true" in line,
+            "lat": float(_get(r"lat:\s*([0-9.]+)")),
+            "lon": float(_get(r"lon:\s*([0-9.]+)")),
+        })
+HTML = HTML.replace("/*__INITIAL_CATALOG__*/[]", json.dumps(_init_cat, ensure_ascii=False))
 
 crowd = next(n for n in flows if n.get("name") == "agent tłumu i transportu")
 cf = crowd["func"]
