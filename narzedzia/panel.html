@@ -38,7 +38,9 @@
   #btnPlan:hover { filter: brightness(1.08); }
   .scen { display: grid; gap: 6px; }
   .scen button.last { border-color: var(--sterowanie); background: var(--sterowanie-bg); }
-  #btnReset { width: 100%; margin-top: 10px; text-align: center; color: var(--szary); }
+  #btnOpenMeteo { width: 100%; margin-top: 10px; border-color: var(--dane); background: var(--dane-bg); color: #1e3a8a; font-weight: 600; text-align: center; }
+  #btnOpenMeteo:hover { filter: brightness(0.97); }
+  #btnReset { width: 100%; margin-top: 8px; text-align: center; color: var(--szary); }
   .hint { font-size: 12px; color: var(--szary); margin-top: 12px; line-height: 1.4; }
 
   /* Srodek: powiadomienie i plan */
@@ -130,6 +132,7 @@
 
     <h2>Zdarzenia w mieście (Symulator)</h2>
     <div class="scen" id="scen"></div>
+    <button id="btnOpenMeteo">🌐 Prawdziwa pogoda (Open-Meteo)</button>
     <button id="btnReset">Reset: pogodnie, bez zdarzeń</button>
     <div class="hint">Panel tylko wysyła te same komunikaty co przyciski w Node-RED i wyświetla wiadomości z brokera MQTT. Nie liczy niczego sam.</div>
   </section>
@@ -293,6 +296,11 @@ document.querySelectorAll('[data-profile]').forEach(b => b.onclick = () => {
   document.querySelectorAll('[data-profile]').forEach(x => x.classList.toggle('on', x === b));
 });
 $('btnPlan').onclick = () => { markScenario(null); send({ cmd: 'plan', profile: profile }); };
+$('btnOpenMeteo').onclick = () => {
+  markScenario(null); badWindows = [];
+  setBanner('info', 'Open-Meteo (Gdańsk)', 'Pobieram aktualną prognozę 24h dla Gdańska z prawdziwego API...');
+  send({ cmd: 'openmeteo' });
+};
 $('btnReset').onclick = () => {
   markScenario(null); badWindows = []; plan = null; prevPlan = null; replanSeen = false;
   renderPlan(); setBanner('', 'czekam', 'Pogodnie, bez zdarzeń. Kliknij „Zaplanuj dzień”.');
@@ -326,7 +334,16 @@ function onMqtt(m) {
 }
 function details(m, d, isSrc) {
   const p = d.payload || {};
-  if (isSrc) return m.topic.replace('smarttour/', '');
+  if (isSrc) {
+    if (m.topic === 'smarttour/src/weather' && d.source) {
+      const maxT = Math.max(...(d.temperature || [0])).toFixed(1);
+      const maxR = Math.max(...(d.rain_probability || [0]));
+      const maxW = Math.max(...(d.wind || [0])).toFixed(0);
+      setBanner('info', d.source, 'Pobrano prawdziwą pogodę dla Gdańska: maks. ' + maxT + '°C, opady do ' + maxR + '%, wiatr do ' + maxW + ' km/h.');
+      return 'Open-Meteo: ' + maxT + '°C, opady ' + maxR + '%';
+    }
+    return m.topic.replace('smarttour/', '');
+  }
   if (d.type === 'alert') return 'alert: ' + (ALERTS[p.alert] || p.alert) + (p.from ? ' od ' + p.from : '') + (p.id ? ' (' + p.id + ')' : '');
   if (d.type === 'replan') return 'powód: ' + (ALERTS[p.reason] || p.reason) + ', od ' + p.from;
   if (d.type === 'plan') return (p.items || []).length + ' punktów';

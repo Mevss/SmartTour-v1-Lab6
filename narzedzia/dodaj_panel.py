@@ -136,36 +136,81 @@ nodes = [
     {"id": "st_ui_c2", "type": "comment", "z": TAB, "name": "2. Przyciski ze strony -> te same bloki co inject", "info": "", "x": 250, "y": 140, "wires": []},
     {"id": "st_ui_wsin", "type": "websocket in", "z": TAB, "name": "komendy z panelu", "server": "st_ui_wsl", "client": "",
      "x": 170, "y": 200, "wires": [["st_ui_cmd"]]},
-    {"id": "st_ui_cmd", "type": "function", "z": TAB, "name": "komenda", "outputs": 2, "noerr": 0,
+    {"id": "st_ui_cmd", "type": "function", "z": TAB, "name": "komenda", "outputs": 3, "noerr": 0,
      "initialize": "", "finalize": "", "libs": [],
-     "func": "// Komenda ze strony: { cmd: 'plan', profile } albo { cmd: 'sim', scenario }.\n"
-             "// Wyjscie 1 -> zakladka Uzytkownik (jak przycisk 'zaplanuj dzien'), wyjscie 2 -> Symulator.\n"
+     "func": "// Komenda ze strony: { cmd: 'plan', profile }, { cmd: 'sim', scenario }, { cmd: 'crowd'|'close', id } albo { cmd: 'openmeteo' }.\n"
+             "// Wyjscie 1 -> Uzytkownik, wyjscie 2 -> Symulator, wyjscie 3 -> Open-Meteo (prawdziwe API).\n"
              "const SCENARIOS = ['reset', 'deszcz', 'upal', 'smog', 'wiatr', 'plaza', 'tlok', 'zamkniecie', 'festiwal'];\n"
              "let c;\n"
              "try { c = JSON.parse(msg.payload); } catch (e) { return null; }\n"
              "if (c.cmd === 'plan' && ['rodzina', 'para'].includes(c.profile)) {\n"
              "    node.status({ text: 'plan: ' + c.profile });\n"
-             "    return [{ payload: c.profile }, null];\n"
+             "    return [{ payload: c.profile }, null, null];\n"
              "}\n"
              "if (c.cmd === 'sim' && SCENARIOS.includes(c.scenario)) {\n"
              "    node.status({ text: 'scenariusz: ' + c.scenario });\n"
-             "    return [null, { payload: c.scenario }];\n"
+             "    return [null, { payload: c.scenario }, null];\n"
              "}\n"
              "if ((c.cmd === 'crowd' || c.cmd === 'close') && typeof c.id === 'string' && /^[a-z0-9_]+$/.test(c.id)) {\n"
              "    const tag = c.cmd + ':' + c.id;\n"
              "    node.status({ text: 'mapa: ' + tag });\n"
-             "    return [null, { payload: tag }];\n"
+             "    return [null, { payload: tag }, null];\n"
+             "}\n"
+             "if (c.cmd === 'openmeteo') {\n"
+             "    node.status({ text: 'pobieram Open-Meteo...' });\n"
+             "    return [null, null, { payload: 'openmeteo' }];\n"
              "}\n"
              "return null;\n",
-     "x": 380, "y": 200, "wires": [["st_ui_lo_user"], ["st_ui_lo_sim"]]},
+     "x": 380, "y": 200, "wires": [["st_ui_lo_user"], ["st_ui_lo_sim"], ["st_ui_lo_om"]]},
     {"id": "st_ui_lo_user", "type": "link out", "z": TAB, "name": "do: Użytkownik", "mode": "link",
-     "links": ["st_ui_li_user"], "x": 555, "y": 180, "wires": []},
+     "links": ["st_ui_li_user"], "x": 555, "y": 170, "wires": []},
     {"id": "st_ui_lo_sim", "type": "link out", "z": TAB, "name": "do: Symulator", "mode": "link",
-     "links": ["st_ui_li_sim"], "x": 555, "y": 220, "wires": []},
+     "links": ["st_ui_li_sim"], "x": 555, "y": 205, "wires": []},
+    {"id": "st_ui_lo_om", "type": "link out", "z": TAB, "name": "do: Open-Meteo", "mode": "link",
+     "links": ["st_ui_li_om"], "x": 555, "y": 240, "wires": []},
     {"id": "st_ui_li_user", "type": "link in", "z": "st_tab001", "name": "z panelu (UI)", "links": ["st_ui_lo_user"],
      "x": 115, "y": 190, "wires": [["st_fn003"]]},
     {"id": "st_ui_li_sim", "type": "link in", "z": "st_tab011", "name": "z panelu (UI)", "links": ["st_ui_lo_sim"],
      "x": 115, "y": 600, "wires": [["st_fn013"]]},
+
+    # Prawdziwe zrodlo pogody (Open-Meteo, Gdansk) w zakladce Symulator -> ten sam temat smarttour/src/weather!
+    {"id": "st_om_c", "type": "comment", "z": "st_tab011",
+     "name": "Prawdziwe API (Open-Meteo, Gdansk) -> publikuje na ten sam temat smarttour/src/weather bez zmian w agentach",
+     "info": "", "x": 390, "y": 660, "wires": []},
+    {"id": "st_om_inj", "type": "inject", "z": "st_tab011", "name": "prawdziwa pogoda: Open-Meteo (Gdańsk)",
+     "props": [{"p": "payload"}], "repeat": "", "crontab": "", "once": False, "onceDelay": 1,
+     "topic": "", "payload": "openmeteo", "payloadType": "str", "x": 220, "y": 700, "wires": [["st_om_http"]]},
+    {"id": "st_ui_li_om", "type": "link in", "z": "st_tab011", "name": "Open-Meteo z panelu", "links": ["st_ui_lo_om"],
+     "x": 145, "y": 750, "wires": [["st_om_http"]]},
+    {"id": "st_om_http", "type": "http request", "z": "st_tab011", "name": "GET Open-Meteo",
+     "method": "GET", "ret": "obj", "paytoqs": "ignore",
+     "url": "https://api.open-meteo.com/v1/forecast?latitude=54.352&longitude=18.6466&hourly=temperature_2m,precipitation_probability,wind_speed_10m&forecast_days=1&timezone=Europe/Warsaw",
+     "tls": "", "persist": False, "proxy": "", "insecureHTTPParser": False, "authType": "",
+     "senderr": False, "headers": [], "x": 470, "y": 720, "wires": [["st_om_fn"]]},
+    {"id": "st_om_fn", "type": "function", "z": "st_tab011", "name": "Open-Meteo -> src/weather", "outputs": 1, "noerr": 0,
+     "initialize": "", "finalize": "", "libs": [],
+     "func": "// Zamienia odpowiedz Open-Meteo na ten sam format co Symulator (smarttour/src/weather).\n"
+             "// Zaden z 8 agentow nie wie, czy pogoda przyszla z Symulatora, czy z prawdziwego API.\n"
+             "const h = msg.payload && msg.payload.hourly;\n"
+             "if (!h || !Array.isArray(h.temperature_2m)) {\n"
+             "    node.status({ fill: 'red', shape: 'dot', text: 'błąd połączenia z Open-Meteo' });\n"
+             "    return null;\n"
+             "}\n"
+             "const weather = {\n"
+             "    rain_probability: (h.precipitation_probability || []).slice(0, 24).map(v => Number(v) || 0),\n"
+             "    temperature: h.temperature_2m.slice(0, 24).map(v => Number(v) || 0),\n"
+             "    pm10: new Array(24).fill(25),\n"
+             "    wind: (h.wind_speed_10m || []).slice(0, 24).map(v => Number(v) || 0),\n"
+             "    source: 'Open-Meteo (Gdańsk)'\n"
+             "};\n"
+             "while (weather.rain_probability.length < 24) weather.rain_probability.push(0);\n"
+             "while (weather.temperature.length < 24) weather.temperature.push(15);\n"
+             "while (weather.wind.length < 24) weather.wind.push(10);\n"
+             "const maxT = Math.max(...weather.temperature).toFixed(1);\n"
+             "const maxR = Math.max(...weather.rain_probability);\n"
+             "node.status({ fill: 'green', shape: 'dot', text: 'Open-Meteo: max ' + maxT + '°C, opady ' + maxR + '%' });\n"
+             "return { topic: 'smarttour/src/weather', payload: weather, retain: true };\n",
+     "x": 690, "y": 720, "wires": [["st_out012"]]},
 
     {"id": "st_ui_c3", "type": "comment", "z": TAB, "name": "3. Kazda wiadomosc z brokera -> strona (osobne polaczenie!)", "info": "", "x": 280, "y": 280, "wires": []},
     {"id": "st_ui_mqin", "type": "mqtt in", "z": TAB, "name": "", "topic": "smarttour/#", "qos": "1", "datatype": "json",
