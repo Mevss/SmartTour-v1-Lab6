@@ -163,7 +163,43 @@ Dlaczego `src/*` nie maja koperty? Zeby podpiecie prawdziwego API (np. **Open-Me
 
 ---
 
-## 5. Pytania z serii "A co jesli...?" (gotowe odpowiedzi na obrone)
+## 5. Zewnetrzne API i co dzieje sie po kliknieciu przyciskow w panelu
+
+System korzysta z **3 darmowych, publicznych API** (zadne nie wymaga rejestracji ani klucza API). Kluczowe jest rozroznienie, co chodzi w **Node-RED (backend)**, a co w **przegladarce (frontend)**:
+
+| API | Gdzie jest wywolywane | Adres / Endpoint | Po co i co jesli brak internetu |
+|---|---|---|---|
+| **Open-Meteo** (prawdziwa pogoda) | **Node-RED** (zakladka `Symulator`, blok `http request`) | `https://api.open-meteo.com/v1/forecast?latitude=54.352&longitude=18.6466&hourly=temperature_2m,precipitation_probability,wind_speed_10m&forecast_days=1&timezone=Europe/Warsaw` | Pobiera aktualna 24-godzinna prognoze dla Gdanska (temp, szansa opadow, wiatr). Bez sieci blok loguje blad, a Symulator lokalny dalej dziala normalnie. |
+| **OSRM** (prawdziwe trasy ulicami) | **Przegladarka** (`panel.html`, `fetch()`) | `https://router.project-osrm.org/route/v1/{foot\|bike\|driving}/{lon1},{lat1};...?overview=full&geometries=geojson` | Zwraca ksztalt realnej trasy pieszej/rowerowej/samochodowej (GeoJSON) po ulicach Gdanska. Ma timeout `2.5 s` -> jesli nie odpowie, mapa rysuje przerywane odcinki proste (fallback). |
+| **OpenStreetMap + Leaflet** (kafelki mapy) | **Przegladarka** (`panel.html`) | `https://tile.openstreetmap.org/{z}/{x}/{y}.png` + `unpkg.com/leaflet@1.9.4` | Rysuje mape Gdanska z 72 pinami i okregami stref tloku. Bez sieci mapa pokazuje komunikat offline, a os czasu, karty, metryki i log MQTT dzialaja bez zmian. |
+
+*(Dodatkowo Open-Meteo ma tez darmowe API jakosci powietrza `air-quality-api.open-meteo.com` dla PM10; w obecnej wersji w bloku konwersji `pm10` jest ustawiane domyslnie na czyste `25`, zeby wystarczylo jedno szybkie zapytanie HTTP).*
+
+### Co dokladnie dzieje sie, gdy klikniesz "Zastosuj pogode" (np. Deszcz 70%, 12:00-18:00)?
+1. **Przegladarka (`panel.html`):** wysyla przez WebSocket (`/ws/smarttour`) maly JSON:
+   `{ "cmd": "weather", "field": "rain_probability", "value": 70, "fromH": 12, "toH": 18 }`.
+2. **Node-RED (`Panel (UI)` -> blok `komenda`):** waliduje pole i wysyla na wyjscie nr 2 (przez `link out` -> `link in` w zakladce `Symulator`) napis `'weather:rain_probability:70:12:18'`.
+3. **Zakladka `Symulator` (blok `scenariusz`):** buduje standardowy obiekt prognozy 24h (4 tablice po 24 liczby), wstawia `70` w godzinach `12..17` (poza nimi bazowe `5`) i publikuje go na temat **`smarttour/src/weather`** (z flaga `retain: true`).
+4. **Agent `Pogoda`:** odbiera `smarttour/src/weather`, przelicza 24-elementowe tablice `outdoor_comfort`, `beach` i `cold_beach`, zapisuje je w swoim stanie lokalnym (`context.set('weather', ...)`) i sprawdza progi alertow:
+   - jesli próg jest przekroczony (np. deszcz `70% >= 60%`, upal `>= 30 C`, mroz `<= -5 C`, smog `>= 100`, wiatr `>= 50`) -> wysyla alert na **`smarttour/weather/alert`** do Monitora -> jesli psuje to aktualny plan, Monitor wysyla `replan` i uruchamia sie 17-wiadomosciowy przeplyw.
+   - jesli próg **nie** jest przekroczony (np. `Mzawka 35%` albo `Zimno 2 C`) -> agent **nie wysyla alertu** (konczy sie na 1 wiadomosci `src/weather`), ale nowa prognoza siedzi juz w pamieci agenta `Pogoda` i obnizy oceny pleneru przy kolejnym `Zaplanuj dzien`!
+
+### Jak dziala polaczenie z Open-Meteo ("Pobierz z Open-Meteo")?
+1. **Przegladarka** wysyla przez WebSocket `{ "cmd": "openmeteo" }`.
+2. **Node-RED (`Panel (UI)` -> blok `komenda`):** kieruje sygnal na **wyjscie nr 3** (`link out` -> `link in` w zakladce `Symulator`).
+3. **Blok `GET Open-Meteo` (`http request`):** wykonuje prawdziwe zapytanie HTTPS GET do `api.open-meteo.com` dla wspolrzednych Gdanska (`54.352, 18.6466`) i parsuje odpowiedz JSON.
+4. **Blok `Open-Meteo -> src/weather` (`function`):** wyciaga tablice `hourly.temperature_2m`, `hourly.precipitation_probability`, `hourly.wind_speed_10m` (pierwsze 24 godziny), dopisuje `pm10: [25, ...]` oraz znacznik `source: 'Open-Meteo (Gdańsk)'`, i publikuje na **`smarttour/src/weather`** przez ten sam `mqtt out`, z ktorego korzysta Symulator.
+5. **Dalej dzieje sie dokladnie to samo co wyzej:** agent `Pogoda` odbiera `smarttour/src/weather` i nawet **nie wie**, czy prognoza przyszla z Symulatora, czy z prawdziwego serwera Open-Meteo! Panel podglada ta wiadomosc na `smarttour/#` i wyswietla w banerze podsumowanie (np. *Maks. 3.7 C, opady do 30%, wiatr do 10 km/h*).
+
+### Co dzieje sie po kliknieciu "Dodaj strefe" albo "Zatlocz (95%)" na mapie?
+1. Przegladarka wysyla przez WebSocket `{ cmd: 'zone', lat, lon, radiusKm, fromH, toH, name }` albo `{ cmd: 'crowd', id, fromH, toH }`.
+2. `Symulator` dopisuje nowa strefe do swojej listy `zones` (wiec mozna miec **wiele stref naraz**) i publikuje cala tablice na `smarttour/src/events` (lub `smarttour/src/crowd`).
+3. Agent `Tlum i Transport` (sluchajacy `src/events` i `src/crowd`) przelicza godzinowy tlok `crowdByHour`, zbiera wszystkie atrakcje `>= 0.85` i wysyla **jeden zbiorczy alert** `crowd_zone` (lub `crowd`) do Monitora.
+4. `Monitor` sprawdza okno `from-to` (albo horyzont `<= 2h` od `now`, jesli tlok jest biezacy) i albo ignoruje, albo prosi Koordynatora o 1 przeplanowanie.
+
+---
+
+## 6. Pytania z serii "A co jesli...?" (gotowe odpowiedzi na obrone)
 
 1. **Co jesli wszedzie jest tlok?**
    Przy umiarkowanym tloku (np. `0.7`) ranking nadal dziala i wybiera najmniej zatloczone miejsca. Przy ekstremalnym tloku wszedzie (`0.95`) oceny spadaja ponizej `MIN_SCORE = 0.15` i system swiadomie nie wciska miejsc na sile (zwraca krotszy lub pusty plan).
@@ -184,7 +220,7 @@ Dlaczego `src/*` nie maja koperty? Zeby podpiecie prawdziwego API (np. **Open-Me
 
 ---
 
-## 6. Gdzie jest kod (dla programisty)
+## 7. Gdzie jest kod (dla programisty)
 
 - `smarttour-v1/flows.json` - caly gotowy system uruchamiany przez Node-RED (wszystkie 8 agentow + Symulator + Uzytkownik + zakładka `Panel (UI)`).
 - `smarttour-v1/docker-compose.yml` i `mosquitto.conf` - konfiguracja Dockera (Mosquitto na `1883`, Node-RED na `1880`).
