@@ -25,13 +25,13 @@ Każda osoba ma trzy slajdy i swój blok:
 
 ## Slajd 1. Tytuł i skończona Część 1 (0:40, osoba 1)
 
-**Na slajdzie:** SmartTour (Gdańsk), Część 1 (Wariant A, bez LLM), jedno zdanie o celu, przykładowe powiadomienie, trzy liczby: 8 agentów, 72 miejsca w Gdańsku, 3 darmowe API (Open-Meteo, OSRM, OSM).
+**Na slajdzie:** SmartTour (Gdańsk), Część 1 (Wariant A, bez LLM), jedno zdanie o celu, przykładowe powiadomienie, trzy liczby: 8 agentów, 72 realne miejsca w Gdańsku, 3 darmowe API (Open-Meteo, OSRM, OSM).
 
 **Co mówimy**
 
-Dziś pokazujemy skończoną pierwszą część projektu SmartTour, czyli wariant klasyczny bez modeli LLM. Krótko przypomnę pomysł: system układa plan zwiedzania Gdańska pod preferencje, wybrany transport, pogodę i tłok, a potem sam pilnuje tego planu w ciągu dnia. Gdy warunki się zmienią, przelicza resztę dnia i wysyła krótkie powiadomienie.
+Nasz temat to inteligentna turystyka w Gdańsku. Kiedy zwiedzamy miasto, plan układamy zwykle raz, rano. Potem w ciągu dnia zaczyna padać, robi się tłok albo jakaś atrakcja jest zamknięta i plan przestaje mieć sens. SmartTour to rozwiązuje: układa plan dnia pod profil użytkownika, wybrany środek transportu, prognozę pogody i obłożenie, a potem sam pilnuje go w trakcie dnia. Gdy warunki się zmienią, automatycznie przelicza resztę dnia i wysyła krótkie powiadomienie.
 
-Na Lab 3 pokazywaliśmy sam koncept z dziesięcioma atrakcjami w panelu Debug. Od tamtej pory rozbudowaliśmy go do gotowego systemu: mamy 72 realne miejsca w Gdańsku, aplikację webową z mapą i prawdziwymi trasami ulicami oraz podpięte prawdziwe API pogodowe. Dziś skupimy się na architekturze, naszych decyzjach projektowych i na końcu pokażemy krótkie demo na żywo.
+Przy okazji system omija zatłoczone miejsca i strefy dużych imprez, więc ruch rozkłada się po mieście, na czym korzystają też mieszkańcy. Pokazujemy ukończoną pierwszą część projektu, czyli wariant klasyczny bez modeli LLM - z bazą 72 realnych miejsc w Gdańsku, aplikacją webową z mapą oraz podpiętym prawdziwym API pogodowym.
 
 ---
 
@@ -41,7 +41,7 @@ Na Lab 3 pokazywaliśmy sam koncept z dziesięcioma atrakcjami w panelu Debug. O
 
 **Co mówimy**
 
-Rdzeń systemu to osiem małych agentów podzielonych na trzy warstwy. Agenci danych wiedzą, co dzieje się w mieście: Profil zna wagi zainteresowań, Pogoda ocenia komfort na zewnątrz i wykrywa alerty, Atrakcje znają nasze 72 miejsca w Gdańsku, zamknięcia i wydarzenia, a Tłum i Transport liczy obłożenie godzina po godzinie oraz czasy przejść.
+Rdzeń systemu to osiem małych agentów podzielonych na trzy warstwy. Agenci danych wiedzą, co dzieje się w mieście: Profil zna wagi zainteresowań, Pogoda ocenia komfort na zewnątrz i wykrywa alerty, Atrakcje trzymają wpisaną na sztywno bazę 72 realnych miejsc w Gdańsku oraz obsługują zamknięcia i wydarzenia, a Tłum i Transport liczy obłożenie godzina po godzinie oraz czasy przejść.
 
 Wyżej mamy dwóch agentów decyzji: Rekomendacje oceniają każdą atrakcję na każdą godzinę, a Planowanie układa z tego harmonogram. Na samej górze jest warstwa sterowania: Koordynator skleja cały plan w stałej kolejności, a Monitor czuwa nad zmianami w trakcie dnia.
 
@@ -117,15 +117,15 @@ Planowanie układa dzień algorytmem zachłannym. Pilnuje godzin otwarcia, zasi�
 
 ## Slajd 7. Kluczowe decyzje architektoniczne (1:15, osoba 3)
 
-**Na slajdzie:** Czysta tabela 6 decyzji (`Obszar | Nasz wybór | Odrzucona alternatywa | Uzasadnienie`).
+**Na slajdzie:** Czysta tabela 6 decyzji (`Obszar | Rozwiązanie | Alternatywa | Uzasadnienie`).
 
 **Co mówimy**
 
-Ten slajd zbiera nasze najważniejsze decyzje i to, z czego świadomie zrezygnowaliśmy.
+Ten slajd zbiera nasze najważniejsze decyzje architektoniczne i to, z czego świadomie zrezygnowaliśmy.
 
-Zamiast bezpośrednich wywołań REST wybraliśmy broker MQTT ze wspólną kopertą, bo pozwala podmienić pojedynczego agenta bez ruszania reszty. Zamiast pełnej autonomii każdego agenta wybraliśmy stały pipeline w Koordynatorze - jest przewidywalny i prosty do debugowania. Zamiast ciężkiego solvera optymalizacyjnego użyliśmy algorytmu zachłannego: przy naszych 72 miejscach liczy plan w kilkanaście milisekund, nigdy nie łamie godzin otwarcia i każdy wybór umiemy wytłumaczyć jednym wzorem.
+Komunikacja przez broker MQTT ze wspólną kopertą JSON daje nam luźne powiązanie: agenci nie znają się nawzajem, więc pojedynczego agenta można podmienić bez ruszania reszty. Zamiast pełnej autonomii każdego agenta postawiliśmy na stały pipeline w Koordynatorze - jest przewidywalny i prosty do debugowania. Zamiast ciężkiego solvera optymalizacyjnego użyliśmy algorytmu zachłannego: przy naszych 72 miejscach liczy plan w kilkanaście milisekund, nigdy nie łamie godzin otwarcia i każdy wybór umiemy wytłumaczyć jednym wzorem.
 
-Zamiast zegara tykającego w tle, który w pierwszej wersji psuł testy i kazał czekać na prezentacji, zrobiliśmy ręczny zegar z krokami co pół godziny i godzinę. Zamiast pobierać brudne dane o atrakcjach na żywo z Overpassa i ciężkiego rozkładu GTFS, mamy własny czysty katalog 72 realnych miejsc w Gdańsku, a prawdziwe API podpięliśmy tam, gdzie daje najwięcej sensu: Open-Meteo do pogody i OSRM do tras na mapie.
+Zamiast zegara tykającego w czasie rzeczywistym mamy ręczny zegar z krokami co pół godziny i godzinę. Dzięki temu w każdej chwili możemy sprawdzić zachowanie systemu o różnych porach dnia, a testy są w pełni powtarzalne. Same lokacje nie pochodzą z zewnętrznego API - 72 realne miejsca w Gdańsku z prawdziwymi współrzędnymi GPS są u nas wpisane na sztywno (hardcoded), zamiast pobierać niejednorodne dane z Overpassa czy ciężki rozkład GTFS. Prawdziwe API podpięliśmy tam, gdzie daje największy zysk bez ryzyka: Open-Meteo do pogody i OSRM do tras na mapie.
 
 Oczywiście znamy koszt tych wyborów: algorytm zachłanny nie gwarantuje globalnie optymalnej trasy, a jeden Koordynator jest centralnym punktem sterowania. W skali całego miasta skalowalibyśmy go po prostu wieloma bezstanowymi instancjami z podziałem po identyfikatorze użytkownika w temacie MQTT.
 
@@ -160,7 +160,7 @@ Tyle teorii - teraz przełączymy okno i pokażemy na żywo, jak to działa.
 ## Pytania, które mogą paść (ściągawka)
 
 - **Gdzie tu inteligencja, skoro nie ma AI?** W jawnych regułach, ciągłej funkcji komfortu pogody, wzorze z rozpraszaniem ruchu `(1 - tłok)`, regułach domenowych (obiad, zakaz 2× gastro, zasięg) i kontekstowym filtrowaniu w Monitorze (w tym horyzont 2h).
-- **Skąd bierzecie dane i jakie macie prawdziwe API?** Trzy darmowe API bez kluczy: Open-Meteo (prawdziwa 24h pogoda dla Gdańska w Node-RED), OSRM (prawdziwe trasy ulicami w przeglądarce) i OpenStreetMap/Leaflet (kafelki mapy). 72 atrakcje to nasz czysty katalog realnych miejsc z GPS; tylko bazowy tłok jest szacowany.
+- **Skąd bierzecie dane i jakie macie prawdziwe API?** Trzy darmowe API bez kluczy: Open-Meteo (prawdziwa 24h pogoda dla Gdańska w Node-RED), OSRM (prawdziwe trasy ulicami w przeglądarce) i OpenStreetMap/Leaflet (kafelki mapy). Same 72 atrakcje to realne miejsca w Gdańsku z prawdziwymi współrzędnymi GPS, ale wpisane na sztywno (hardcoded) w kodzie agenta; bazowy tłok jest szacowany.
 - **Co, jeśli w sali nie ma internetu?** Cała logika działa lokalnie w Dockerze. Bez sieci OSRM automatycznie spada do przerywanych odcinków prostych, a panel pokazuje oś czasu, karty, metryki i log MQTT normalnie.
 - **Co, jeśli klikniemy tłok na atrakcję zaplanowaną dopiero za 6 godzin?** Tłok bieżący ma horyzont `<= 2h` od aktualnej godziny zegara, więc Monitor go zignoruje. Jeśli tłok jest zaplanowany na konkretne godziny (np. `15:00-18:00`), Monitor sprawdza nakładanie okien i reaguje od razu.
 - **Co, jeśli wszędzie jest tłok?** Przy umiarkowanym tłoku ranking wybiera najmniej zatłoczone miejsca. Przy skrajnym tłoku wszędzie (`0.95`) oceny spadają poniżej progu `0.15` i system świadomie nie wciska miejsc na siłę.

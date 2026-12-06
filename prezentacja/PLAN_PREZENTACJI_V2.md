@@ -65,13 +65,13 @@ Pelny skrypt mowiony do czytania (w stylu `Prezentacja 1.md`) jest obok w `Scena
 
 ### Slajd 7 - Kluczowe decyzje architektoniczne (Trade-offs)
 - **Cel:** obrona wyborow projektowych (sama czysta tabela, bez dolnego paska).
-- **Wizualizacja:** tabela `Obszar | Wybor | Odrzucona alternatywa | Uzasadnienie`:
-  - Komunikacja: MQTT + koperta vs REST / wywolania wprost.
-  - Orkiestracja: staly pipeline vs pelna choreografia.
-  - Proaktywnosc: Monitor z horyzontem 2h + ten sam pipeline vs osobny algorytm / Plan B z gory.
-  - Planowanie: zachlanny z regulami vs solver TSP/ILP.
-  - Czas: reczny zegar `+30m/+1h` vs zegar tykajacy w tle.
-  - Dane i UI: surowe `src/*` (Open-Meteo) + cienki panel HTML (Leaflet/OSRM z fallbackiem) vs dane z Overpass/GTFS i ciezki dashboard.
+- **Wizualizacja:** tabela `Obszar | Rozwiazanie | Alternatywa | Uzasadnienie`:
+  - Kontrakt MQTT: wspolna koperta JSON + surowe `src/*` vs rozne formaty / bezposrednie wywolania -> luzne powiazanie i podmiana agentow.
+  - Orkiestracja: staly pipeline vs pelna choreografia -> przewidywalnosc, latwa diagnostyka.
+  - Proaktywnosc: Monitor z horyzontem 2h + ten sam pipeline vs osobny algorytm / Plan B z gory -> mniej kodu, brak spamu.
+  - Planowanie: zachlanny z regulami vs solver TSP/ILP -> kilka-kilkanascie ms, wytlumaczalny baseline.
+  - Czas: reczny zegar `+30m/+1h` vs zegar w czasie rzeczywistym -> pelna kontrola i 100% powtarzalnosci testow.
+  - Dane i UI: 72 realne miejsca wpisane na sztywno (hardcoded) + Open-Meteo + cienki panel HTML (Leaflet/OSRM z fallbackiem) vs dane z Overpass/GTFS i ciezki dashboard.
 - **Tylko ustnie:** swiadomy koszt (brak globalnej optymalnosci, 1 Koordynator -> skalowanie po `user_id`).
 
 ### Slajd 8 - Weryfikacja, metryki i znane ograniczenia
