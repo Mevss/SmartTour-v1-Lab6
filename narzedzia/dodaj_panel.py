@@ -340,7 +340,23 @@ new_atr_end = """    { id: 'muzeum_narodowe', name: 'Muzeum Narodowe', type: 'sz
     { id: 'zuraw_m3', name: 'Punkt widokowy Żuraw M3', type: 'rozrywka', indoor: false, open: '10:00', close: '20:00', visit_min: 35, lat: 54.3662, lon: 18.6535 },
     { id: 'sala_bhp', name: 'Historyczna Sala BHP', type: 'historia', indoor: true, open: '10:00', close: '18:00', visit_min: 60, lat: 54.3622, lon: 18.6502 },
     { id: 'park_orunski', name: 'Park Oruński', type: 'natura', indoor: false, open: '06:00', close: '22:00', visit_min: 60, lat: 54.3248, lon: 18.6275 },
-    { id: 'csw_laznia', name: 'CSW Łaźnia (Dolne Miasto)', type: 'sztuka', indoor: true, open: '12:00', close: '18:00', visit_min: 60, lat: 54.3435, lon: 18.6658 }
+    { id: 'csw_laznia', name: 'CSW Łaźnia (Dolne Miasto)', type: 'sztuka', indoor: true, open: '12:00', close: '18:00', visit_min: 60, lat: 54.3435, lon: 18.6658 },
+    { id: 'latarnia_nowy_port', name: 'Latarnia Morska (Nowy Port)', type: 'historia', indoor: true, open: '10:00', close: '18:00', visit_min: 45, lat: 54.4073, lon: 18.6627 },
+    { id: 'twierdza_wisloujscie', name: 'Twierdza Wisłoujście', type: 'historia', indoor: false, open: '10:00', close: '18:00', visit_min: 75, lat: 54.3958, lon: 18.6798 },
+    { id: 'gdanska_galeria_miejska', name: 'Gdańska Galeria Miejska', type: 'sztuka', indoor: true, open: '11:00', close: '18:00', visit_min: 50, lat: 54.3492, lon: 18.6524 },
+    { id: 'teatr_szekspirowski', name: 'Gdański Teatr Szekspirowski', type: 'sztuka', indoor: true, open: '10:00', close: '19:00', visit_min: 60, lat: 54.3474, lon: 18.6476 },
+    { id: 'spichlerz_blekitny', name: 'Spichlerz Błękitny Baranek', type: 'historia', indoor: true, open: '10:00', close: '17:00', visit_min: 50, lat: 54.3467, lon: 18.6579 },
+    { id: 'wielka_zbrojownia', name: 'Wielka Zbrojownia (ASP)', type: 'sztuka', indoor: true, open: '10:00', close: '18:00', visit_min: 45, lat: 54.3502, lon: 18.6487 },
+    { id: 'kuznia_wodna_oliwa', name: 'Kuźnia Wodna w Oliwie', type: 'historia', indoor: true, open: '10:00', close: '16:00', visit_min: 45, lat: 54.4158, lon: 18.5465 },
+    { id: 'taras_olivia_star', name: 'Olivia Star (taras 32. piętro)', type: 'rozrywka', indoor: true, open: '10:00', close: '22:00', visit_min: 60, lat: 54.4032, lon: 18.5705 },
+    { id: 'stadion_polsat_plus', name: 'Polsat Plus Arena (Fun Arena)', type: 'rozrywka', indoor: true, open: '10:00', close: '20:00', visit_min: 75, lat: 54.3901, lon: 18.6403 },
+    { id: 'plaza_sobieszewo', name: 'Plaża Sobieszewo (Ptasi Raj)', type: 'plaza', indoor: false, open: '00:00', close: '23:59', visit_min: 105, lat: 54.3545, lon: 18.8180 },
+    { id: 'gorka_siedlecka', name: 'Park Bema / Góra Gradowa Zach.', type: 'natura', indoor: false, open: '06:00', close: '22:00', visit_min: 45, lat: 54.3555, lon: 18.6345 },
+    { id: 'fino_restauracja', name: 'Restauracja Fino (Śródmieście)', type: 'gastronomia', subtype: 'restaurant', indoor: true, open: '12:00', close: '22:00', visit_min: 75, lat: 54.3521, lon: 18.6515 },
+    { id: 'rest_canis', name: 'Restauracja Canis (ul. Ogarna)', type: 'gastronomia', subtype: 'restaurant', indoor: true, open: '12:00', close: '22:00', visit_min: 75, lat: 54.3477, lon: 18.6519 },
+    { id: 'rest_ping_pong', name: 'Ping Pong (Garnizon Wrzeszcz)', type: 'gastronomia', subtype: 'restaurant', indoor: true, open: '12:00', close: '22:00', visit_min: 70, lat: 54.3842, lon: 18.6012 },
+    { id: 'kawiarnia_le_delice', name: 'Le Délice (Kawiarnia Oliwa)', type: 'gastronomia', subtype: 'snack', indoor: true, open: '09:00', close: '20:00', visit_min: 35, lat: 54.4079, lon: 18.5635 },
+    { id: 'pub_jozef_k', name: 'Józef K. (ul. Piwna)', type: 'gastronomia', subtype: 'snack', indoor: true, open: '13:00', close: '23:00', visit_min: 45, lat: 54.3497, lon: 18.6511 }
 ];"""
 assert old_atr_end in af, "Kod agenta atrakcji sie zmienil, popraw dodaj_panel.py"
 af = af.replace(old_atr_end, new_atr_end)
@@ -387,7 +403,12 @@ new_crowd_end = """    plaza_brzezno: 0.3, park_oliwski: 0.1, hala_targowa: 0.3,
     garnizon_wrzeszcz: 0.3, ul_wajdeloty: 0.3, park_kuzniczki: 0.15, browar_gdanski: 0.3,
     wzgorze_pacholek: 0.2, palac_opatow: 0.15, oliwski_ratusz: 0.15, murale_zaspa: 0.1,
     plaza_jelitkowo: 0.25, park_jelitkowski: 0.15, bar_przystan: 0.3,
-    ul_elektrykow: 0.35, zuraw_m3: 0.25, sala_bhp: 0.2, park_orunski: 0.1, csw_laznia: 0.15
+    ul_elektrykow: 0.35, zuraw_m3: 0.25, sala_bhp: 0.2, park_orunski: 0.1, csw_laznia: 0.15,
+    latarnia_nowy_port: 0.2, twierdza_wisloujscie: 0.2, gdanska_galeria_miejska: 0.15,
+    teatr_szekspirowski: 0.25, spichlerz_blekitny: 0.15, wielka_zbrojownia: 0.2,
+    kuznia_wodna_oliwa: 0.15, taras_olivia_star: 0.35, stadion_polsat_plus: 0.3,
+    plaza_sobieszewo: 0.1, gorka_siedlecka: 0.1, fino_restauracja: 0.3, rest_canis: 0.35,
+    rest_ping_pong: 0.3, kawiarnia_le_delice: 0.25, pub_jozef_k: 0.35
 };
 const START_PT = { lat: 54.3505, lon: 18.6530 }; // centrum Gdanska (Srodmiescie)
 function distKm(a, b) {
