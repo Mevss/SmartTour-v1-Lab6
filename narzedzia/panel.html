@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SmartTour - panel demo (wariant A)</title>
+<style>
+  /* Kolory warstw takie same jak na slajdach: dane niebieski, decyzje zielony, sterowanie pomaranczowy */
+  :root {
+    --dane: #2563eb; --dane-bg: #dbeafe;
+    --decyzje: #16a34a; --decyzje-bg: #dcfce7;
+    --sterowanie: #ea580c; --sterowanie-bg: #ffedd5;
+    --otoczenie: #6b7280; --otoczenie-bg: #f3f4f6;
+    --tlo: #f1f5f9; --karta: #ffffff; --tekst: #0f172a; --szary: #64748b; --linia: #e2e8f0;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", system-ui, sans-serif; background: var(--tlo); color: var(--tekst); }
+  header { display: flex; align-items: center; justify-content: space-between; padding: 12px 22px; background: #0f172a; color: #fff; }
+  header h1 { margin: 0; font-size: 20px; font-weight: 600; }
+  header h1 span { color: #94a3b8; font-weight: 400; font-size: 15px; margin-left: 8px; }
+  #conn { font-size: 13px; padding: 4px 10px; border-radius: 12px; background: #7f1d1d; }
+  #conn.ok { background: #166534; }
+  main { display: grid; grid-template-columns: 270px 1fr 360px; gap: 16px; padding: 16px; height: calc(100vh - 56px); }
+  section { background: var(--karta); border-radius: 12px; padding: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.08); overflow: auto; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--szary); margin: 0 0 10px; }
+  h2:not(:first-child) { margin-top: 20px; }
+
+  /* Lewa kolumna: sterowanie */
+  .toggle { display: flex; gap: 6px; margin-bottom: 10px; }
+  .toggle button { flex: 1; }
+  button { font: inherit; font-size: 14px; border: 1px solid var(--linia); background: #fff; border-radius: 8px; padding: 9px 10px; cursor: pointer; text-align: left; transition: background .15s, border-color .15s; }
+  button:hover { background: #f8fafc; border-color: #cbd5e1; }
+  .toggle button { text-align: center; }
+  .toggle button.on { background: #0f172a; color: #fff; border-color: #0f172a; }
+  #btnPlan { width: 100%; background: var(--sterowanie); color: #fff; border: none; font-weight: 600; text-align: center; padding: 12px; }
+  #btnPlan:hover { filter: brightness(1.08); }
+  .scen { display: grid; gap: 6px; }
+  .scen button.last { border-color: var(--sterowanie); background: var(--sterowanie-bg); }
+  #btnReset { width: 100%; margin-top: 10px; text-align: center; color: var(--szary); }
+  .hint { font-size: 12px; color: var(--szary); margin-top: 12px; line-height: 1.4; }
+
+  /* Srodek: powiadomienie i plan */
+  #banner { border-radius: 10px; padding: 14px 16px; font-size: 17px; line-height: 1.4; background: var(--otoczenie-bg); color: var(--szary); margin-bottom: 14px; }
+  #banner.ready { background: var(--decyzje-bg); color: #14532d; }
+  #banner.replan { background: #fef9c3; color: #713f12; border-left: 5px solid #eab308; }
+  #banner.info { background: var(--otoczenie-bg); color: #334155; border-left: 5px solid #94a3b8; }
+  #banner small { display: block; font-size: 12px; opacity: .75; margin-bottom: 3px; text-transform: uppercase; letter-spacing: .05em; }
+  .dayhead { display: flex; justify-content: space-between; align-items: baseline; }
+  #profileLabel { font-size: 14px; color: var(--szary); }
+  #axis { position: relative; height: 44px; background: #f8fafc; border: 1px solid var(--linia); border-radius: 8px; margin: 8px 0 4px; overflow: hidden; }
+  #axis .seg { position: absolute; top: 6px; bottom: 6px; border-radius: 5px; font-size: 11px; color: #fff; padding: 2px 4px; overflow: hidden; white-space: nowrap; }
+  #axis .seg.in { background: var(--dane); }
+  #axis .seg.out { background: #f59e0b; }
+  #axis .bad { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(45deg, rgba(100,116,139,.18) 0 6px, transparent 6px 12px); border-left: 2px dashed #64748b; }
+  .ticks { display: flex; justify-content: space-between; font-size: 11px; color: var(--szary); margin-bottom: 12px; }
+  .item { display: grid; grid-template-columns: 110px 1fr auto; align-items: center; gap: 12px; padding: 11px 14px; border: 1px solid var(--linia); border-radius: 10px; margin-bottom: 8px; transition: background .4s; }
+  .item .time { font-variant-numeric: tabular-nums; font-weight: 600; }
+  .item .name { font-size: 16px; }
+  .item .meta { font-size: 12px; color: var(--szary); margin-top: 2px; }
+  .badge { font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 10px; text-transform: uppercase; letter-spacing: .04em; }
+  .b-new { background: var(--decyzje-bg); color: #166534; }
+  .b-keep { background: var(--otoczenie-bg); color: var(--szary); }
+  .b-moved { background: var(--dane-bg); color: #1e40af; }
+  .item.new { border-color: #86efac; background: #f0fdf4; }
+  .item.removed { opacity: .55; text-decoration: line-through; border-style: dashed; }
+  .b-removed { background: #fee2e2; color: #991b1b; }
+  #empty { color: var(--szary); padding: 30px; text-align: center; border: 2px dashed var(--linia); border-radius: 10px; }
+  #metrics { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 12px; }
+  .metric { background: #f8fafc; border: 1px solid var(--linia); border-radius: 8px; padding: 8px 10px; }
+  .metric b { display: block; font-size: 20px; }
+  .metric span { font-size: 11px; color: var(--szary); }
+
+  /* Prawa kolumna: agenci i log MQTT */
+  .layer { border-radius: 8px; padding: 6px 8px 8px; margin-bottom: 6px; }
+  .layer > div:first-child { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 5px; font-weight: 600; }
+  .lamps { display: flex; flex-wrap: wrap; gap: 6px; }
+  .lamp { font-size: 12px; padding: 5px 9px; border-radius: 14px; background: #fff; border: 1px solid var(--linia); display: flex; align-items: center; gap: 6px; transition: box-shadow .2s; }
+  .lamp::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: #cbd5e1; transition: background .15s; }
+  .lamp.flash::before { background: currentColor; }
+  .lamp.flash { box-shadow: 0 0 0 3px rgba(0,0,0,.08); font-weight: 600; }
+  .l-dane { background: var(--dane-bg); color: var(--dane); }
+  .l-decyzje { background: var(--decyzje-bg); color: var(--decyzje); }
+  .l-sterowanie { background: var(--sterowanie-bg); color: var(--sterowanie); }
+  .l-otoczenie { background: var(--otoczenie-bg); color: var(--otoczenie); }
+  #broker { text-align: center; font-size: 12px; color: var(--szary); margin: 2px 0 8px; }
+  #count { font-size: 13px; margin: 8px 0; }
+  #count b { font-size: 22px; }
+  #log { font-family: Consolas, monospace; font-size: 12px; }
+  #log > div { padding: 5px 6px; border-bottom: 1px solid #f1f5f9; display: grid; grid-template-columns: 1fr auto; gap: 6px; }
+  #log > div.fresh { background: #fefce8; }
+  #log .ty { font-size: 10px; padding: 1px 6px; border-radius: 8px; background: var(--otoczenie-bg); color: var(--szary); height: fit-content; }
+  #log .ty.alert, #log .ty.replan { background: #fef9c3; color: #854d0e; }
+  #log .ty.plan, #log .ty.notify { background: var(--decyzje-bg); color: #166534; }
+  #log .det { color: var(--szary); font-size: 11px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>SmartTour <span>wariant A (bez LLM) &middot; Gdańsk &middot; panel demo</span></h1>
+  <div id="conn">łączenie...</div>
+</header>
+<main>
+  <!-- LEWA KOLUMNA: to samo co przyciski inject w zakladkach Uzytkownik i Symulator -->
+  <section>
+    <h2>Użytkownik</h2>
+    <div class="toggle">
+      <button data-profile="rodzina" class="on">Rodzina</button>
+      <button data-profile="para">Para</button>
+    </div>
+    <button id="btnPlan">Zaplanuj dzień (10:00-18:00)</button>
+
+    <h2>Zdarzenia w mieście (Symulator)</h2>
+    <div class="scen" id="scen"></div>
+    <button id="btnReset">Reset: pogodnie, bez zdarzeń</button>
+    <div class="hint">Panel tylko wysyła te same komunikaty co przyciski w Node-RED i wyświetla wiadomości z brokera MQTT. Nie liczy niczego sam.</div>
+  </section>
+
+  <!-- SRODEK: to, co widzi turysta -->
+  <section>
+    <h2>Powiadomienie</h2>
+    <div id="banner"><small>czekam</small>Wybierz profil i kliknij „Zaplanuj dzień”.</div>
+    <div class="dayhead"><h2>Plan dnia</h2><div id="profileLabel"></div></div>
+    <div id="axis"></div>
+    <div class="ticks"><span>10:00</span><span>12:00</span><span>14:00</span><span>16:00</span><span>18:00</span></div>
+    <div id="plan"><div id="empty">Brak planu</div></div>
+    <div id="metrics"></div>
+  </section>
+
+  <!-- PRAWA KOLUMNA: architektura na zywo -->
+  <section>
+    <h2>Agenci (miga nadawca wiadomości)</h2>
+    <div class="layer l-sterowanie"><div>Sterowanie</div><div class="lamps"><span class="lamp" id="a-coordinator">Koordynator</span><span class="lamp" id="a-monitor">Monitor</span></div></div>
+    <div class="layer l-decyzje"><div>Decyzje</div><div class="lamps"><span class="lamp" id="a-recommend">Rekomendacje</span><span class="lamp" id="a-planner">Planowanie</span></div></div>
+    <div class="layer l-dane"><div>Dane</div><div class="lamps"><span class="lamp" id="a-profile">Profil</span><span class="lamp" id="a-weather">Pogoda</span><span class="lamp" id="a-attractions">Atrakcje</span><span class="lamp" id="a-crowd">Tłum i Transport</span></div></div>
+    <div id="broker">&#8597; wszystko przez broker MQTT (Mosquitto) &#8597;</div>
+    <div class="layer l-otoczenie"><div>Otoczenie</div><div class="lamps"><span class="lamp" id="a-user">Użytkownik</span><span class="lamp" id="a-simulator">Symulator</span></div></div>
+    <div id="count">Wiadomości w tym przebiegu: <b id="cnt">0</b></div>
+    <h2>Ruch MQTT (najnowsze u góry)</h2>
+    <div id="log"></div>
+  </section>
+</main>
+
+<script>
+// Scenariusze: te same nazwy co w bloku "scenariusz" w zakladce Symulator
+const SCENARIOS = [
+  ['deszcz', '🌧️ Deszcz od 12:00'],
+  ['upal', '🔥 Upał 12:00-16:00'],
+  ['smog', '🏭 Smog od 12:00'],
+  ['wiatr', '💨 Silny wiatr od 12:00'],
+  ['plaza', '🏖️ Pogoda plażowa od 13:00'],
+  ['tlok', '👥 Tłok w Hali Targowej'],
+  ['zamkniecie', '🚧 Zamknięty Żuraw'],
+  ['festiwal', '🎵 Festiwal 14:00-18:00']
+];
+const NAMES = { user: 'Użytkownik', simulator: 'Symulator', coordinator: 'Koordynator', monitor: 'Monitor', profile: 'Profil',
+  weather: 'Pogoda', attractions: 'Atrakcje', crowd: 'Tłum', recommend: 'Rekomendacje', planner: 'Planowanie' };
+const SRC_TO = { weather: 'weather', crowd: 'crowd', closures: 'attractions', events: 'attractions' };
+const TYPES = { historia: 'historia', sztuka: 'sztuka', natura: 'natura', plaza: 'plaża', gastronomia: 'gastronomia', rozrywka: 'rozrywka' };
+const ALERTS = { rain: 'deszcz', heat: 'upał', smog: 'smog', wind: 'wiatr', beach: 'pogoda plażowa', crowd: 'tłok', closed: 'zamknięcie', event: 'wydarzenie' };
+const DAY_FROM = 10 * 60, DAY_TO = 18 * 60;
+const $ = id => document.getElementById(id);
+const toMin = s => Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5));
+
+let profile = 'rodzina';
+let plan = null, prevPlan = null;
+let replanSeen = false;      // czy od ostatniego planu przyszlo zadanie replan od Monitora
+let badWindows = [];         // okna zlej pogody z alertow (do zakreskowania na osi)
+let count = 0;
+let alertTimer = null;
+let ws;
+
+// ---------- Polaczenie WebSocket z Node-RED ----------
+function connect() {
+  ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws/smarttour');
+  ws.onopen = () => { $('conn').textContent = 'połączono z Node-RED'; $('conn').className = 'ok'; };
+  ws.onclose = () => { $('conn').textContent = 'brak połączenia, ponawiam...'; $('conn').className = ''; setTimeout(connect, 2000); };
+  ws.onmessage = e => { try { onMqtt(JSON.parse(e.data)); } catch (err) { console.error(err); } };
+}
+function send(cmd) {
+  if (!ws || ws.readyState !== 1) return alert('Brak połączenia z Node-RED');
+  count = 0; $('cnt').textContent = '0';
+  ws.send(JSON.stringify(cmd));
+}
+
+// ---------- Przyciski ----------
+document.querySelectorAll('[data-profile]').forEach(b => b.onclick = () => {
+  profile = b.dataset.profile;
+  document.querySelectorAll('[data-profile]').forEach(x => x.classList.toggle('on', x === b));
+});
+$('btnPlan').onclick = () => { markScenario(null); send({ cmd: 'plan', profile: profile }); };
+$('btnReset').onclick = () => {
+  markScenario(null); badWindows = []; plan = null; prevPlan = null; replanSeen = false;
+  renderPlan(); setBanner('', 'czekam', 'Pogodnie, bez zdarzeń. Kliknij „Zaplanuj dzień”.');
+  send({ cmd: 'sim', scenario: 'reset' });
+};
+SCENARIOS.forEach(([id, label]) => {
+  const b = document.createElement('button');
+  b.textContent = label; b.dataset.scen = id;
+  b.onclick = () => { markScenario(id); send({ cmd: 'sim', scenario: id }); };
+  $('scen').appendChild(b);
+});
+function markScenario(id) { document.querySelectorAll('[data-scen]').forEach(b => b.classList.toggle('last', b.dataset.scen === id)); }
+
+// ---------- Wiadomosci z brokera ----------
+function onMqtt(m) {
+  if (m.retain) return;   // wiadomosci zapamietane przez broker (np. ostatnia prognoza) nie sa nowym ruchem
+  const d = m.data || {};
+  const isSrc = m.topic.startsWith('smarttour/src/');
+  const from = isSrc ? 'simulator' : (d.from || '?');
+  const to = isSrc ? SRC_TO[m.topic.split('/')[2]] : (d.to || '?');
+  const type = isSrc ? 'źródło' : (d.type || '?');
+  count++; $('cnt').textContent = count;
+  flash(from);
+  addLog(from, to, type, d.correlation_id, details(m, d, isSrc), type);
+
+  if (type === 'alert') onAlert(d.payload);
+  if (type === 'replan') { replanSeen = true; clearTimeout(alertTimer); }
+  if (m.topic.endsWith('/plan')) { prevPlan = plan; plan = d.payload; renderPlan(); }
+  if (m.topic.endsWith('/notify')) setBanner(replanSeen ? 'replan' : 'ready', replanSeen ? 'przeplanowanie (Monitor)' : 'nowy plan', d.payload.text);
+  if (m.topic.endsWith('/notify')) replanSeen = false;
+}
+function details(m, d, isSrc) {
+  const p = d.payload || {};
+  if (isSrc) return m.topic.replace('smarttour/', '');
+  if (d.type === 'alert') return 'alert: ' + (ALERTS[p.alert] || p.alert) + (p.from ? ' od ' + p.from : '') + (p.id ? ' (' + p.id + ')' : '');
+  if (d.type === 'replan') return 'powód: ' + (ALERTS[p.reason] || p.reason) + ', od ' + p.from;
+  if (d.type === 'plan') return (p.items || []).length + ' punktów';
+  if (d.type === 'request' && d.to === 'coordinator') return 'profil: ' + p.profile;
+  return '';
+}
+function onAlert(a) {
+  if (['rain', 'heat', 'smog', 'wind'].includes(a.alert)) { badWindows.push(a); renderAxis(); }
+  // Monitor nie publikuje "ignoruje", wiec po chwili ciszy pokazujemy, ze planu nie zmienil
+  clearTimeout(alertTimer);
+  alertTimer = setTimeout(() => {
+    if (!replanSeen) setBanner('info', 'Monitor: bez zmian',
+      'Alert „' + (ALERTS[a.alert] || a.alert) + '” nie dotyczy Twojego planu ani profilu, więc plan zostaje bez zmian (brak zbędnego powiadomienia).');
+  }, 1200);
+}
+
+// ---------- Rysowanie ----------
+function setBanner(cls, label, text) { $('banner').className = cls; $('banner').innerHTML = '<small>' + label + '</small>' + esc(text); }
+function esc(s) { return String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]); }
+function flash(agent) {
+  const el = $('a-' + agent); if (!el) return;
+  el.classList.add('flash'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('flash'), 700);
+}
+function addLog(from, to, type, cid, det, cls) {
+  const row = document.createElement('div');
+  row.className = 'fresh';
+  row.innerHTML = '<div>' + (NAMES[from] || from) + ' &rarr; ' + (NAMES[to] || to) +
+    (cid ? ' <span class="det">' + cid + '</span>' : '') + (det ? '<div class="det">' + esc(det) + '</div>' : '') +
+    '</div><span class="ty ' + cls + '">' + type + '</span>';
+  $('log').prepend(row);
+  setTimeout(() => row.classList.remove('fresh'), 1500);
+  while ($('log').children.length > 60) $('log').lastChild.remove();
+}
+function pct(min) { return Math.max(0, Math.min(100, (min - DAY_FROM) / (DAY_TO - DAY_FROM) * 100)); }
+function renderAxis() {
+  let h = '';
+  badWindows.forEach(w => { h += '<div class="bad" title="' + ALERTS[w.alert] + '" style="left:' + pct(toMin(w.from)) + '%;width:' + (pct(toMin(w.to)) - pct(toMin(w.from))) + '%"></div>'; });
+  (plan ? plan.items : []).forEach(x => {
+    h += '<div class="seg ' + (x.indoor ? 'in' : 'out') + '" title="' + esc(x.name) + '" style="left:' + pct(toMin(x.start)) + '%;width:' +
+      (pct(toMin(x.end)) - pct(toMin(x.start))) + '%">' + esc(x.name) + '</div>';
+  });
+  $('axis').innerHTML = h;
+}
+function renderPlan() {
+  renderAxis();
+  if (!plan) { $('plan').innerHTML = '<div id="empty">Brak planu</div>'; $('metrics').innerHTML = ''; $('profileLabel').textContent = ''; return; }
+  $('profileLabel').textContent = 'profil: ' + plan.profile;
+  const diff = replanSeen && prevPlan;   // oznaczenia zmian tylko po przeplanowaniu przez Monitora
+  let h = '';
+  plan.items.forEach(x => {
+    let badge = '', cls = '';
+    if (diff) {
+      const old = prevPlan.items.find(o => o.id === x.id);
+      if (!old) { badge = '<span class="badge b-new">nowe</span>'; cls = 'new'; }
+      else if (old.start === x.start) badge = '<span class="badge b-keep">zostaje</span>';
+      else badge = '<span class="badge b-moved">przesunięte z ' + old.start + '</span>';
+    }
+    h += item(x, cls, badge);
+  });
+  if (diff) prevPlan.items.filter(o => !plan.items.some(x => x.id === o.id))
+    .forEach(o => { h += item(o, 'removed', '<span class="badge b-removed">usunięte</span>'); });
+  $('plan').innerHTML = h;
+  renderMetrics();
+}
+function item(x, cls, badge) {
+  return '<div class="item ' + cls + '"><div class="time">' + x.start + '-' + x.end + '</div><div><div class="name">' + esc(x.name) +
+    '</div><div class="meta">' + (x.indoor ? '🏛️ pod dachem' : '🌳 plener') + ' &middot; ' + (TYPES[x.type] || x.type) + '</div></div>' + badge + '</div>';
+}
+function renderMetrics() {
+  const m = plan.metrics;
+  if (!m) { $('metrics').innerHTML = ''; return; }
+  const box = (v, l) => '<div class="metric"><b>' + v + '</b><span>' + l + '</span></div>';
+  $('metrics').innerHTML = box(m.count, 'punktów w planie') + box(m.travel_min + ' min', 'łącznie przejść') +
+    box(m.indoor + ' / ' + m.outdoor, 'pod dachem / plener') + box(m.free_min + ' min', 'wolnego czasu') + box(m.ms + ' ms', 'czas planowania');
+}
+connect();
+</script>
+</body>
+</html>

@@ -1,0 +1,1472 @@
+[
+    {
+        "id": "st_broker",
+        "type": "mqtt-broker",
+        "name": "Mosquitto",
+        "broker": "localhost",
+        "port": "1883",
+        "clientid": "",
+        "autoConnect": true,
+        "usetls": false,
+        "protocolVersion": "4",
+        "keepalive": "60",
+        "cleansession": true,
+        "autoUnsubscribe": true,
+        "birthTopic": "",
+        "closeTopic": "",
+        "willTopic": ""
+    },
+    {
+        "id": "st_tab001",
+        "type": "tab",
+        "label": "Użytkownik",
+        "disabled": false,
+        "info": "Przyciski zamiast aplikacji mobilnej. Wynik widać w panelu Debug."
+    },
+    {
+        "id": "st_out002",
+        "type": "mqtt out",
+        "z": "st_tab001",
+        "name": "",
+        "topic": "",
+        "qos": "",
+        "retain": "",
+        "respTopic": "",
+        "contentType": "",
+        "userProps": "",
+        "correl": "",
+        "expiry": "",
+        "broker": "st_broker",
+        "x": 680,
+        "y": 110,
+        "wires": []
+    },
+    {
+        "id": "st_fn003",
+        "type": "function",
+        "z": "st_tab001",
+        "name": "prośba o plan",
+        "func": "// Prośba o plan dnia. msg.payload z przycisku to nazwa profilu: 'rodzina' albo 'para'.\nmsg.topic = 'smarttour/user/u1/request';\nmsg.payload = {\n    from: 'user', to: 'coordinator', type: 'request',\n    payload: { from: '10:00', to: '18:00', profile: msg.payload }\n};\nreturn msg;\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 440,
+        "y": 110,
+        "wires": [
+            [
+                "st_out002"
+            ]
+        ]
+    },
+    {
+        "id": "st_inj004",
+        "type": "inject",
+        "z": "st_tab001",
+        "name": "zaplanuj dzień: rodzina",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 1,
+        "topic": "",
+        "payload": "rodzina",
+        "payloadType": "str",
+        "x": 190,
+        "y": 80,
+        "wires": [
+            [
+                "st_fn003"
+            ]
+        ]
+    },
+    {
+        "id": "st_inj005",
+        "type": "inject",
+        "z": "st_tab001",
+        "name": "zaplanuj dzień: para",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 1,
+        "topic": "",
+        "payload": "para",
+        "payloadType": "str",
+        "x": 180,
+        "y": 140,
+        "wires": [
+            [
+                "st_fn003"
+            ]
+        ]
+    },
+    {
+        "id": "st_dbg006",
+        "type": "debug",
+        "z": "st_tab001",
+        "name": "plan",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 700,
+        "y": 240,
+        "wires": []
+    },
+    {
+        "id": "st_fn007",
+        "type": "function",
+        "z": "st_tab001",
+        "name": "plan do odczytu",
+        "func": "// Zamienia plan na listę czytelnych linijek do panelu Debug.\nconst p = msg.payload.payload;\nnode.status({ text: p.items.length + ' punktów, profil: ' + p.profile });\nmsg.payload = p.items.map(x => x.start + '-' + x.end + '  ' + x.name + (x.indoor ? '' : ' (plener)'));\nreturn msg;\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 480,
+        "y": 240,
+        "wires": [
+            [
+                "st_dbg006"
+            ]
+        ]
+    },
+    {
+        "id": "st_in008",
+        "type": "mqtt in",
+        "z": "st_tab001",
+        "name": "",
+        "topic": "smarttour/user/u1/plan",
+        "qos": "1",
+        "datatype": "json",
+        "broker": "st_broker",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 200,
+        "y": 240,
+        "wires": [
+            [
+                "st_fn007"
+            ]
+        ]
+    },
+    {
+        "id": "st_dbg009",
+        "type": "debug",
+        "z": "st_tab001",
+        "name": "powiadomienie",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload.payload.text",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 500,
+        "y": 320,
+        "wires": []
+    },
+    {
+        "id": "st_in010",
+        "type": "mqtt in",
+        "z": "st_tab001",
+        "name": "",
+        "topic": "smarttour/user/u1/notify",
+        "qos": "1",
+        "datatype": "json",
+        "broker": "st_broker",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 200,
+        "y": 320,
+        "wires": [
+            [
+                "st_dbg009"
+            ]
+        ]
+    },
+    {
+        "id": "st_tab011",
+        "type": "tab",
+        "label": "Symulator",
+        "disabled": false,
+        "info": "Udaje źródła danych: pogodę, tłok, zamknięcia i wydarzenia. To nie jest agent."
+    },
+    {
+        "id": "st_ui_tab",
+        "type": "tab",
+        "label": "Panel (UI)",
+        "disabled": false,
+        "info": "Strona demo: http://localhost:1880/smarttour\n\nPanel to cienki klient: przyciski na stronie uruchamiaja te same bloki co przyciski inject (przez link do zakladek Uzytkownik i Symulator), a strona dostaje kazda wiadomosc z brokera.\nBlok mqtt in ma WLASNE polaczenie z brokerem (Mosquitto (panel)). Nie zmieniac na wspolne, bo agenci dostaliby kazda wiadomosc dwa razy.\nHTML strony jest w bloku 'strona panelu' (zrodlo: Lab6/narzedzia/panel.html)."
+    },
+    {
+        "id": "st_out012",
+        "type": "mqtt out",
+        "z": "st_tab011",
+        "name": "",
+        "topic": "",
+        "qos": "",
+        "retain": "",
+        "respTopic": "",
+        "contentType": "",
+        "userProps": "",
+        "correl": "",
+        "expiry": "",
+        "broker": "st_broker",
+        "x": 740,
+        "y": 300,
+        "wires": []
+    },
+    {
+        "id": "st_fn013",
+        "type": "function",
+        "z": "st_tab011",
+        "name": "scenariusz",
+        "func": "// Symulator udaje źródła danych: pogodę, tłok, zamknięcia i wydarzenia.\n// msg.payload z przycisku to nazwa scenariusza.\n\n// Tablica 24 wartości (jedna na godzinę): `normal`, a w godzinach od `from` do `to` wartość `special`.\nfunction hours(normal, special, from, to) {\n    const t = [];\n    for (let h = 0; h < 24; h++) t.push(h >= from && h < to ? special : normal);\n    return t;\n}\n// Zwykły, pogodny dzień.\nconst weather = {\n    rain_probability: hours(5, 5, 0, 0),   // % szans na opady\n    temperature: hours(20, 20, 0, 0),      // temperatura odczuwalna w °C\n    pm10: hours(30, 30, 0, 0),             // smog w µg/m3\n    wind: hours(10, 10, 0, 0)              // wiatr w km/h\n};\nconst out = [];\nfunction send(source, payload, retain) {\n    out.push({ topic: 'smarttour/src/' + source, payload: payload, retain: retain === true });\n}\n\nswitch (msg.payload) {\n    case 'reset':\n        send('weather', weather, true);\n        send('crowd', []);\n        send('closures', []);\n        send('events', []);\n        break;\n    case 'deszcz':\n        weather.rain_probability = hours(5, 85, 12, 24);\n        send('weather', weather, true);\n        break;\n    case 'upal':\n        weather.temperature = hours(20, 33, 12, 16);\n        send('weather', weather, true);\n        break;\n    case 'smog':\n        weather.pm10 = hours(30, 140, 12, 24);\n        send('weather', weather, true);\n        break;\n    case 'wiatr':\n        weather.wind = hours(10, 65, 12, 24);\n        send('weather', weather, true);\n        break;\n    case 'plaza':\n        weather.temperature = hours(20, 27, 13, 19);\n        send('weather', weather, true);\n        break;\n    case 'tlok':\n        send('crowd', [{ id: 'hala_targowa', level: 0.95 }]);\n        break;\n    case 'zamkniecie':\n        send('closures', ['zuraw']);\n        break;\n    case 'festiwal':\n        send('events', [{\n            id: 'festiwal', name: 'Festiwal muzyczny na Ołowiance', type: 'rozrywka', indoor: false,\n            open: '14:00', close: '18:00', visit_min: 90, lat: 54.3520, lon: 18.6600\n        }]);\n        break;\n}\nnode.status({ text: 'ostatnio: ' + msg.payload });\nreturn [out];\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 520,
+        "y": 300,
+        "wires": [
+            [
+                "st_out012"
+            ]
+        ]
+    },
+    {
+        "id": "st_inj014",
+        "type": "inject",
+        "z": "st_tab011",
+        "name": "reset: pogodnie, bez zdarzeń",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": true,
+        "onceDelay": 1,
+        "topic": "",
+        "payload": "reset",
+        "payloadType": "str",
+        "x": 220,
+        "y": 60,
+        "wires": [
+            [
+                "st_fn013"
+            ]
+        ]
+    },
+    {
+        "id": "st_inj015",
+        "type": "inject",
+        "z": "st_tab011",
+        "name": "deszcz od 12:00",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 1,
+        "topic": "",
+        "payload": "deszcz",
+        "payloadType": "str",
+        "x": 220,
+        "y": 120,
+        "wires": [
+            [
+                "st_fn013"
+            ]
+        ]
+    },
+    {
+        "id": "st_inj016",
+        "type": "inject",
+        "z": "st_tab011",
+        "name": "upał 12:00-16:00",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 1,
+        "topic": "",
+        "payload": "upal",
+        "payloadType": "str",
+        "x": 220,
+        "y": 180,
+        "wires": [
+            [
+                "st_fn013"
+            ]
+        ]
+    },
+    {
+        "id": "st_inj017",
+        "type": "inject",
+        "z": "st_tab011",
+        "name": "smog od 12:00",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 1,
+        "topic": "",
+        "payload": "smog",
+        "payloadType": "str",
+        "x": 220,
+        "y": 240,
+        "wires": [
+            [
+                "st_fn013"
+            ]
+        ]
+    },
+    {
+        "id": "st_inj018",
+        "type": "inject",
+        "z": "st_tab011",
+        "name": "silny wiatr od 12:00",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 1,
+        "topic": "",
+        "payload": "wiatr",
+        "payloadType": "str",
+        "x": 220,
+        "y": 300,
+        "wires": [
+            [
+                "st_fn013"
+            ]
+        ]
+    },
+    {
+        "id": "st_inj019",
+        "type": "inject",
+        "z": "st_tab011",
+        "name": "pogoda plażowa od 13:00",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 1,
+        "topic": "",
+        "payload": "plaza",
+        "payloadType": "str",
+        "x": 220,
+        "y": 360,
+        "wires": [
+            [
+                "st_fn013"
+            ]
+        ]
+    },
+    {
+        "id": "st_inj020",
+        "type": "inject",
+        "z": "st_tab011",
+        "name": "tłok w Hali Targowej",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 1,
+        "topic": "",
+        "payload": "tlok",
+        "payloadType": "str",
+        "x": 220,
+        "y": 420,
+        "wires": [
+            [
+                "st_fn013"
+            ]
+        ]
+    },
+    {
+        "id": "st_inj021",
+        "type": "inject",
+        "z": "st_tab011",
+        "name": "zamknięty Żuraw",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 1,
+        "topic": "",
+        "payload": "zamkniecie",
+        "payloadType": "str",
+        "x": 220,
+        "y": 480,
+        "wires": [
+            [
+                "st_fn013"
+            ]
+        ]
+    },
+    {
+        "id": "st_inj022",
+        "type": "inject",
+        "z": "st_tab011",
+        "name": "festiwal 14:00-18:00",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 1,
+        "topic": "",
+        "payload": "festiwal",
+        "payloadType": "str",
+        "x": 220,
+        "y": 540,
+        "wires": [
+            [
+                "st_fn013"
+            ]
+        ]
+    },
+    {
+        "id": "st_broker_view",
+        "type": "mqtt-broker",
+        "name": "Mosquitto (podgląd)",
+        "broker": "localhost",
+        "port": "1883",
+        "clientid": "",
+        "autoConnect": true,
+        "usetls": false,
+        "protocolVersion": "4",
+        "keepalive": "60",
+        "cleansession": true,
+        "autoUnsubscribe": true,
+        "birthTopic": "",
+        "closeTopic": "",
+        "willTopic": ""
+    },
+    {
+        "id": "st_tab023",
+        "type": "tab",
+        "label": "Podgląd",
+        "disabled": false,
+        "info": "Pokazuje w panelu Debug każdą wiadomość w systemie. Włącz zielony blok debug przyciskiem po jego prawej stronie. Ten blok ma własne połączenie z brokerem (Mosquitto (podgląd)) i tak ma zostać: subskrypcja smarttour/# na wspólnym połączeniu sprawia, że agenci dostają każdą wiadomość dwa razy."
+    },
+    {
+        "id": "st_dbg024",
+        "type": "debug",
+        "z": "st_tab023",
+        "name": "wszystkie wiadomości",
+        "active": false,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "true",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 520,
+        "y": 80,
+        "wires": []
+    },
+    {
+        "id": "st_in025",
+        "type": "mqtt in",
+        "z": "st_tab023",
+        "name": "",
+        "topic": "smarttour/#",
+        "qos": "1",
+        "datatype": "json",
+        "broker": "st_broker_view",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 200,
+        "y": 80,
+        "wires": [
+            [
+                "st_dbg024"
+            ]
+        ]
+    },
+    {
+        "id": "st_tab026",
+        "type": "tab",
+        "label": "Koordynator",
+        "disabled": false,
+        "info": "Odpytuje agentów w stałej kolejności i publikuje plan."
+    },
+    {
+        "id": "st_out027",
+        "type": "mqtt out",
+        "z": "st_tab026",
+        "name": "",
+        "topic": "",
+        "qos": "",
+        "retain": "",
+        "respTopic": "",
+        "contentType": "",
+        "userProps": "",
+        "correl": "",
+        "expiry": "",
+        "broker": "st_broker",
+        "x": 800,
+        "y": 140,
+        "wires": []
+    },
+    {
+        "id": "st_fn028",
+        "type": "function",
+        "z": "st_tab026",
+        "name": "koordynator",
+        "func": "const toMin = s => Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5));\nconst m = msg.payload;\nconst runs = context.get('runs') || {};   // rozpoczęte planowania, klucz to correlation_id\n\n// Wysyła pytanie do agenta.\nfunction ask(agent, payload, id) {\n    node.send({\n        topic: 'smarttour/agent/' + agent + '/req',\n        payload: { from: 'coordinator', to: agent, type: 'request', correlation_id: id, payload: payload }\n    });\n}\n// Krok 1: pytamy równolegle Profil, Pogodę i Atrakcje.\nfunction start(window, profile, fixed, reason) {\n    const nr = (context.get('nr') || 0) + 1;   // kolejny numer planowania\n    context.set('nr', nr);\n    const id = 'run-' + nr;\n    runs[id] = { window: window, fixed: fixed, reason: reason, parts: {}, t0: Date.now() };\n    ask('profile', { profile: profile }, id);\n    ask('weather', {}, id);\n    ask('attractions', window, id);\n}\n\nif (msg.topic.endsWith('/request')) {\n    // prośba użytkownika: planujemy cały dzień\n    context.set('request', m.payload);\n    start({ from: m.payload.from, to: m.payload.to }, m.payload.profile, [], null);\n}\nelse if (msg.topic === 'smarttour/monitor/replan') {\n    // prośba Monitora: zostają punkty, które kończą się przed zmianą i których zmiana nie dotyczy\n    const r = m.payload;\n    const old = context.get('plan');\n    const request = context.get('request');\n    if (old && request) {\n        const fixed = old.items.filter(x => toMin(x.end) <= toMin(r.from) && !r.affected.includes(x.id));\n        const from = fixed.length ? fixed[fixed.length - 1].end : request.from;\n        start({ from: from, to: request.to }, request.profile, fixed, r);\n    }\n}\nelse {\n    // odpowiedź agenta: zapisujemy ją i robimy następny krok\n    const run = runs[m.correlation_id];\n    if (!run || run.parts[m.from]) return null;\n    run.parts[m.from] = m.payload;\n    const p = run.parts;\n    const id = m.correlation_id;\n\n    if (m.from === 'profile' || m.from === 'weather' || m.from === 'attractions') {\n        // Krok 2: gdy są wszystkie trzy odpowiedzi, pytamy o tłok i czasy przejść.\n        if (p.profile && p.weather && p.attractions) {\n            ask('crowd', { attractions: p.attractions.attractions }, id);\n        }\n    }\n    else if (m.from === 'crowd') {\n        // Krok 3: ranking atrakcji.\n        ask('recommend', {\n            weights: p.profile.weights, outdoor_comfort: p.weather.outdoor_comfort, beach: p.weather.beach,\n            attractions: p.attractions.attractions, crowd: p.crowd.crowd\n        }, id);\n    }\n    else if (m.from === 'recommend') {\n        // Krok 4: harmonogram.\n        ask('planner', {\n            ranking: p.recommend.ranking, attractions: p.attractions.attractions, travel: p.crowd.travel,\n            from: run.window.from, to: run.window.to, fixed: run.fixed\n        }, id);\n    }\n    else if (m.from === 'planner') {\n        // Krok 5: publikujemy plan i powiadomienie.\n        // Metryki planu (pod porownanie wariantu A z B): liczba punktow, przejscia, plener, wolny czas, czas liczenia.\n        const items = p.planner.items;\n        let travel = 0, busy = 0;\n        items.forEach((x, i) => {\n            busy += toMin(x.end) - toMin(x.start);\n            const prev = items[i - 1];\n            if (!prev) return;\n            const t = p.crowd.travel[prev.id] && p.crowd.travel[prev.id][x.id];\n            travel += t !== undefined ? t : toMin(x.start) - toMin(prev.end);\n        });\n        const req = context.get('request');\n        const metrics = {\n            count: items.length,\n            travel_min: travel,\n            indoor: items.filter(x => x.indoor).length,\n            outdoor: items.filter(x => !x.indoor).length,\n            free_min: toMin(req.to) - toMin(req.from) - busy - travel,\n            ms: Date.now() - run.t0\n        };\n        const plan = { profile: p.profile.profile, weights: p.profile.weights, items: items, metrics: metrics };\n        const old = context.get('plan');\n        context.set('plan', plan);\n        let text;\n        if (!run.reason) {\n            text = 'Plan gotowy (profil: ' + plan.profile + '), punktów: ' + plan.items.length + '.';\n        } else {\n            const removed = old.items.filter(x => !plan.items.some(n => n.id === x.id)).map(x => x.name);\n            const added = plan.items.filter(x => !old.items.some(o => o.id === x.id)).map(x => x.name + ' (' + x.start + ')');\n            text = run.reason.text;\n            if (removed.length && added.length) text += ' Zamiast: ' + removed.join(', ') + '. Proponuję: ' + added.join(', ') + '.';\n            else if (removed.length) text += ' Usuwam z planu: ' + removed.join(', ') + '.';\n            else if (added.length) text += ' Proponuję: ' + added.join(', ') + '.';\n            else text += ' Zmieniłem godziny w planie.';\n        }\n        node.status({ text: 'plan: ' + plan.items.length + ' punktów' });\n        node.send([[\n            { topic: 'smarttour/user/u1/plan', payload: { from: 'coordinator', to: 'user', type: 'plan', payload: plan } },\n            { topic: 'smarttour/user/u1/notify', payload: { from: 'coordinator', to: 'user', type: 'notify', payload: { text: text } } }\n        ]]);\n        delete runs[id];\n    }\n}\ncontext.set('runs', runs);\nreturn null;\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 560,
+        "y": 140,
+        "wires": [
+            [
+                "st_out027"
+            ]
+        ]
+    },
+    {
+        "id": "st_in029",
+        "type": "mqtt in",
+        "z": "st_tab026",
+        "name": "",
+        "topic": "smarttour/user/+/request",
+        "qos": "1",
+        "datatype": "json",
+        "broker": "st_broker",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 240,
+        "y": 80,
+        "wires": [
+            [
+                "st_fn028"
+            ]
+        ]
+    },
+    {
+        "id": "st_in030",
+        "type": "mqtt in",
+        "z": "st_tab026",
+        "name": "",
+        "topic": "smarttour/monitor/replan",
+        "qos": "1",
+        "datatype": "json",
+        "broker": "st_broker",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 240,
+        "y": 140,
+        "wires": [
+            [
+                "st_fn028"
+            ]
+        ]
+    },
+    {
+        "id": "st_in031",
+        "type": "mqtt in",
+        "z": "st_tab026",
+        "name": "",
+        "topic": "smarttour/agent/+/res",
+        "qos": "1",
+        "datatype": "json",
+        "broker": "st_broker",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 240,
+        "y": 200,
+        "wires": [
+            [
+                "st_fn028"
+            ]
+        ]
+    },
+    {
+        "id": "st_tab032",
+        "type": "tab",
+        "label": "Profil",
+        "disabled": false,
+        "info": "Preferencje użytkownika jako wagi typów atrakcji."
+    },
+    {
+        "id": "st_out033",
+        "type": "mqtt out",
+        "z": "st_tab032",
+        "name": "",
+        "topic": "",
+        "qos": "",
+        "retain": "",
+        "respTopic": "",
+        "contentType": "",
+        "userProps": "",
+        "correl": "",
+        "expiry": "",
+        "broker": "st_broker",
+        "x": 800,
+        "y": 80,
+        "wires": []
+    },
+    {
+        "id": "st_fn034",
+        "type": "function",
+        "z": "st_tab032",
+        "name": "agent profilu",
+        "func": "// Dane: gotowe profile. Waga od 0 do 1 mówi, jak bardzo użytkownik lubi dany typ atrakcji.\nconst PROFILES = {\n    rodzina: { historia: 0.8, sztuka: 0.5, natura: 0.6, plaza: 0.5, gastronomia: 0.6, rozrywka: 0.4 },\n    para:    { historia: 0.5, sztuka: 0.7, natura: 0.5, plaza: 0.8, gastronomia: 0.8, rozrywka: 0.9 }\n};\nconst name = PROFILES[msg.payload.payload.profile] ? msg.payload.payload.profile : 'rodzina';\nnode.status({ text: 'profil: ' + name });\nreturn {\n    topic: 'smarttour/agent/profile/res',\n    payload: {\n        from: 'profile', to: 'coordinator', type: 'response', correlation_id: msg.payload.correlation_id,\n        payload: { profile: name, weights: PROFILES[name] }\n    }\n};\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 560,
+        "y": 80,
+        "wires": [
+            [
+                "st_out033"
+            ]
+        ]
+    },
+    {
+        "id": "st_in035",
+        "type": "mqtt in",
+        "z": "st_tab032",
+        "name": "",
+        "topic": "smarttour/agent/profile/req",
+        "qos": "1",
+        "datatype": "json",
+        "broker": "st_broker",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 240,
+        "y": 80,
+        "wires": [
+            [
+                "st_fn034"
+            ]
+        ]
+    },
+    {
+        "id": "st_tab036",
+        "type": "tab",
+        "label": "Pogoda",
+        "disabled": false,
+        "info": "Ocenia warunki na zewnątrz i wysyła alerty pogodowe."
+    },
+    {
+        "id": "st_out037",
+        "type": "mqtt out",
+        "z": "st_tab036",
+        "name": "",
+        "topic": "",
+        "qos": "",
+        "retain": "",
+        "respTopic": "",
+        "contentType": "",
+        "userProps": "",
+        "correl": "",
+        "expiry": "",
+        "broker": "st_broker",
+        "x": 800,
+        "y": 110,
+        "wires": []
+    },
+    {
+        "id": "st_fn038",
+        "type": "function",
+        "z": "st_tab036",
+        "name": "agent pogody",
+        "func": "const hhmm = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');\n\n// Progi alertów: alert pojawia się, gdy wartość w prognozie osiągnie limit.\nconst RULES = [\n    { alert: 'rain', field: 'rain_probability', limit: 60 },\n    { alert: 'heat', field: 'temperature', limit: 30 },\n    { alert: 'smog', field: 'pm10', limit: 100 },\n    { alert: 'wind', field: 'wind', limit: 50 }\n];\n\nif (msg.topic === 'smarttour/src/weather') {\n    const f = msg.payload;\n    const comfort = [];   // ocena warunków na zewnątrz dla każdej godziny, od 0 do 1\n    const beach = [];     // czy w danej godzinie jest pogoda na plażę\n    for (let h = 0; h < 24; h++) {\n        let c = 1 - f.rain_probability[h] / 100;\n        if (f.temperature[h] >= 30 || f.pm10[h] >= 100 || f.wind[h] >= 50) c = Math.min(c, 0.1);\n        comfort.push(Math.round(c * 100) / 100);\n        beach.push(f.temperature[h] >= 24 && f.temperature[h] < 30 && f.rain_probability[h] < 20 && f.wind[h] < 30 && f.pm10[h] < 100);\n    }\n    context.set('weather', { outdoor_comfort: comfort, beach: beach });\n\n    // Alert zawiera pierwszą i ostatnią godzinę, w której próg jest przekroczony.\n    const alerts = [];\n    function addAlert(name, bad, value) {\n        if (!bad.includes(true)) return;\n        alerts.push({\n            topic: 'smarttour/weather/alert',\n            payload: {\n                from: 'weather', to: 'monitor', type: 'alert',\n                payload: { alert: name, from: hhmm(bad.indexOf(true) * 60), to: hhmm((bad.lastIndexOf(true) + 1) * 60), value: value }\n            }\n        });\n    }\n    for (const r of RULES) {\n        addAlert(r.alert, f[r.field].map(v => v >= r.limit), Math.max(...f[r.field]));\n    }\n    addAlert('beach', beach, Math.max(...f.temperature));\n\n    node.status({ text: alerts.length ? 'alert: ' + alerts.map(a => a.payload.payload.alert).join(', ') : 'bez alertów' });\n    return [alerts];\n}\n\n// Pytanie od Koordynatora: odsyłamy ostatnią ocenę warunków.\nconst w = context.get('weather') || { outdoor_comfort: new Array(24).fill(1), beach: new Array(24).fill(false) };\nreturn {\n    topic: 'smarttour/agent/weather/res',\n    payload: { from: 'weather', to: 'coordinator', type: 'response', correlation_id: msg.payload.correlation_id, payload: w }\n};\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 560,
+        "y": 110,
+        "wires": [
+            [
+                "st_out037"
+            ]
+        ]
+    },
+    {
+        "id": "st_in039",
+        "type": "mqtt in",
+        "z": "st_tab036",
+        "name": "",
+        "topic": "smarttour/src/weather",
+        "qos": "1",
+        "datatype": "json",
+        "broker": "st_broker",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 240,
+        "y": 80,
+        "wires": [
+            [
+                "st_fn038"
+            ]
+        ]
+    },
+    {
+        "id": "st_in040",
+        "type": "mqtt in",
+        "z": "st_tab036",
+        "name": "",
+        "topic": "smarttour/agent/weather/req",
+        "qos": "1",
+        "datatype": "json",
+        "broker": "st_broker",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 240,
+        "y": 140,
+        "wires": [
+            [
+                "st_fn038"
+            ]
+        ]
+    },
+    {
+        "id": "st_tab041",
+        "type": "tab",
+        "label": "Atrakcje",
+        "disabled": false,
+        "info": "Baza atrakcji, zamknięcia i wydarzenia."
+    },
+    {
+        "id": "st_out042",
+        "type": "mqtt out",
+        "z": "st_tab041",
+        "name": "",
+        "topic": "",
+        "qos": "",
+        "retain": "",
+        "respTopic": "",
+        "contentType": "",
+        "userProps": "",
+        "correl": "",
+        "expiry": "",
+        "broker": "st_broker",
+        "x": 800,
+        "y": 140,
+        "wires": []
+    },
+    {
+        "id": "st_fn043",
+        "type": "function",
+        "z": "st_tab041",
+        "name": "agent atrakcji",
+        "func": "const toMin = s => Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5));\n\n// Dane: własna lista atrakcji. Współrzędne są przybliżone.\nconst ATTRACTIONS = [\n    { id: 'dlugi_targ', name: 'Długi Targ', type: 'historia', indoor: false, open: '00:00', close: '23:59', visit_min: 60, lat: 54.3486, lon: 18.6532 },\n    { id: 'bazylika', name: 'Bazylika Mariacka', type: 'historia', indoor: true, open: '09:00', close: '17:00', visit_min: 45, lat: 54.3499, lon: 18.6533 },\n    { id: 'zuraw', name: 'Żuraw', type: 'historia', indoor: true, open: '10:00', close: '18:00', visit_min: 45, lat: 54.3505, lon: 18.6575 },\n    { id: 'muzeum_iiws', name: 'Muzeum II Wojny Światowej', type: 'historia', indoor: true, open: '10:00', close: '19:00', visit_min: 120, lat: 54.3560, lon: 18.6600 },\n    { id: 'ecs', name: 'Europejskie Centrum Solidarności', type: 'historia', indoor: true, open: '10:00', close: '19:00', visit_min: 90, lat: 54.3613, lon: 18.6494 },\n    { id: 'westerplatte', name: 'Westerplatte', type: 'historia', indoor: false, open: '00:00', close: '23:59', visit_min: 90, lat: 54.4067, lon: 18.6713 },\n    { id: 'plaza_brzezno', name: 'Plaża Brzeźno', type: 'plaza', indoor: false, open: '00:00', close: '23:59', visit_min: 120, lat: 54.4130, lon: 18.6230 },\n    { id: 'park_oliwski', name: 'Park Oliwski', type: 'natura', indoor: false, open: '06:00', close: '21:00', visit_min: 60, lat: 54.4105, lon: 18.5610 },\n    { id: 'hala_targowa', name: 'Hala Targowa', type: 'gastronomia', indoor: true, open: '09:00', close: '18:00', visit_min: 45, lat: 54.3525, lon: 18.6517 },\n    { id: 'muzeum_narodowe', name: 'Muzeum Narodowe', type: 'sztuka', indoor: true, open: '10:00', close: '17:00', visit_min: 90, lat: 54.3443, lon: 18.6468 }\n];\n\nfunction alertMsg(payload) {\n    return { topic: 'smarttour/attractions/alert', payload: { from: 'attractions', to: 'monitor', type: 'alert', payload: payload } };\n}\n\n// Lista zamkniętych atrakcji z Symulatora.\nif (msg.topic === 'smarttour/src/closures') {\n    context.set('closed', msg.payload);\n    node.status({ text: 'zamknięte: ' + msg.payload.length });\n    return [msg.payload.map(id => alertMsg({ alert: 'closed', id: id }))];\n}\n// Lista wydarzeń z Symulatora. Wydarzenie to atrakcja dostępna tylko w podanych godzinach.\nif (msg.topic === 'smarttour/src/events') {\n    context.set('events', msg.payload);\n    node.status({ text: 'wydarzenia: ' + msg.payload.length });\n    return [msg.payload.map(e => alertMsg({ alert: 'event', id: e.id, name: e.name, type: e.type, from: e.open, to: e.close }))];\n}\n\n// Pytanie od Koordynatora: atrakcje i wydarzenia otwarte w podanym oknie czasowym, bez zamkniętych.\nconst w = msg.payload.payload;\nconst closed = context.get('closed') || [];\nconst events = context.get('events') || [];\nconst open = ATTRACTIONS.concat(events).filter(a =>\n    !closed.includes(a.id) && toMin(a.open) < toMin(w.to) && toMin(a.close) > toMin(w.from));\nreturn {\n    topic: 'smarttour/agent/attractions/res',\n    payload: { from: 'attractions', to: 'coordinator', type: 'response', correlation_id: msg.payload.correlation_id, payload: { attractions: open } }\n};\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 560,
+        "y": 140,
+        "wires": [
+            [
+                "st_out042"
+            ]
+        ]
+    },
+    {
+        "id": "st_in044",
+        "type": "mqtt in",
+        "z": "st_tab041",
+        "name": "",
+        "topic": "smarttour/src/closures",
+        "qos": "1",
+        "datatype": "json",
+        "broker": "st_broker",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 240,
+        "y": 80,
+        "wires": [
+            [
+                "st_fn043"
+            ]
+        ]
+    },
+    {
+        "id": "st_in045",
+        "type": "mqtt in",
+        "z": "st_tab041",
+        "name": "",
+        "topic": "smarttour/src/events",
+        "qos": "1",
+        "datatype": "json",
+        "broker": "st_broker",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 240,
+        "y": 140,
+        "wires": [
+            [
+                "st_fn043"
+            ]
+        ]
+    },
+    {
+        "id": "st_in046",
+        "type": "mqtt in",
+        "z": "st_tab041",
+        "name": "",
+        "topic": "smarttour/agent/attractions/req",
+        "qos": "1",
+        "datatype": "json",
+        "broker": "st_broker",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 240,
+        "y": 200,
+        "wires": [
+            [
+                "st_fn043"
+            ]
+        ]
+    },
+    {
+        "id": "st_tab047",
+        "type": "tab",
+        "label": "Tłum i Transport",
+        "disabled": false,
+        "info": "Obłożenie atrakcji i czasy przejść."
+    },
+    {
+        "id": "st_out048",
+        "type": "mqtt out",
+        "z": "st_tab047",
+        "name": "",
+        "topic": "",
+        "qos": "",
+        "retain": "",
+        "respTopic": "",
+        "contentType": "",
+        "userProps": "",
+        "correl": "",
+        "expiry": "",
+        "broker": "st_broker",
+        "x": 800,
+        "y": 110,
+        "wires": []
+    },
+    {
+        "id": "st_fn049",
+        "type": "function",
+        "z": "st_tab047",
+        "name": "agent tłumu i transportu",
+        "func": "// Dane: zwykłe obłożenie atrakcji, od 0 (pusto) do 1 (pełno). Wartości symulowane.\nconst BASE = {\n    dlugi_targ: 0.4, bazylika: 0.3, zuraw: 0.3, muzeum_iiws: 0.4, ecs: 0.2, westerplatte: 0.2,\n    plaza_brzezno: 0.3, park_oliwski: 0.1, hala_targowa: 0.3, muzeum_narodowe: 0.1\n};\nconst CROWD_LIMIT = 0.85;   // od tej wartości mówimy o tłoku\n\n// Pomiary z Symulatora: lista { id, level }. Zastępują zwykłe obłożenie.\nif (msg.topic === 'smarttour/src/crowd') {\n    context.set('measured', msg.payload);\n    const crowded = msg.payload.filter(x => x.level >= CROWD_LIMIT);\n    node.status({ text: 'tłok: ' + crowded.length });\n    return [crowded.map(x => ({\n        topic: 'smarttour/crowd/alert',\n        payload: { from: 'crowd', to: 'monitor', type: 'alert', payload: { alert: 'crowd', id: x.id, level: x.level } }\n    }))];\n}\n\n// Pytanie od Koordynatora: obłożenie i czasy przejść dla podanych atrakcji.\nconst list = msg.payload.payload.attractions;\nconst measured = context.get('measured') || [];\nconst crowd = {};\nfor (const a of list) {\n    const m = measured.find(x => x.id === a.id);\n    crowd[a.id] = m ? m.level : (BASE[a.id] !== undefined ? BASE[a.id] : 0.2);\n}\n\n// Czas przejścia w minutach: do 2,5 km pieszo (4,5 km/h), dalej komunikacją (20 km/h + 10 min na dojście).\nfunction travelMin(a, b) {\n    const dx = (a.lon - b.lon) * 65;    // 1 stopień długości geograficznej w Gdańsku to ok. 65 km\n    const dy = (a.lat - b.lat) * 111;   // 1 stopień szerokości to ok. 111 km\n    const km = Math.sqrt(dx * dx + dy * dy) * 1.3;   // ulice nie biegną w linii prostej\n    const min = km <= 2.5 ? km / 4.5 * 60 : 10 + km / 20 * 60;\n    return Math.ceil(min / 5) * 5;      // zaokrąglenie w górę do 5 minut\n}\nconst travel = {};\nfor (const a of list) {\n    travel[a.id] = {};\n    for (const b of list) travel[a.id][b.id] = a.id === b.id ? 0 : travelMin(a, b);\n}\nreturn {\n    topic: 'smarttour/agent/crowd/res',\n    payload: { from: 'crowd', to: 'coordinator', type: 'response', correlation_id: msg.payload.correlation_id, payload: { crowd: crowd, travel: travel } }\n};\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 560,
+        "y": 110,
+        "wires": [
+            [
+                "st_out048"
+            ]
+        ]
+    },
+    {
+        "id": "st_in050",
+        "type": "mqtt in",
+        "z": "st_tab047",
+        "name": "",
+        "topic": "smarttour/src/crowd",
+        "qos": "1",
+        "datatype": "json",
+        "broker": "st_broker",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 240,
+        "y": 80,
+        "wires": [
+            [
+                "st_fn049"
+            ]
+        ]
+    },
+    {
+        "id": "st_in051",
+        "type": "mqtt in",
+        "z": "st_tab047",
+        "name": "",
+        "topic": "smarttour/agent/crowd/req",
+        "qos": "1",
+        "datatype": "json",
+        "broker": "st_broker",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 240,
+        "y": 140,
+        "wires": [
+            [
+                "st_fn049"
+            ]
+        ]
+    },
+    {
+        "id": "st_tab052",
+        "type": "tab",
+        "label": "Rekomendacje",
+        "disabled": false,
+        "info": "Ranking atrakcji według wzoru oceny."
+    },
+    {
+        "id": "st_out053",
+        "type": "mqtt out",
+        "z": "st_tab052",
+        "name": "",
+        "topic": "",
+        "qos": "",
+        "retain": "",
+        "respTopic": "",
+        "contentType": "",
+        "userProps": "",
+        "correl": "",
+        "expiry": "",
+        "broker": "st_broker",
+        "x": 800,
+        "y": 80,
+        "wires": []
+    },
+    {
+        "id": "st_fn054",
+        "type": "function",
+        "z": "st_tab052",
+        "name": "agent rekomendacji",
+        "func": "// Ocena atrakcji dla każdej godziny:\n//   ocena = waga z profilu x dopasowanie do pogody x (1 - tłok)\n// Dopasowanie do pogody: 0,8 pod dachem, a w plenerze ocena warunków od agenta Pogody.\n// Wyjątek: przy pogodzie plażowej plaża dostaje najwyższą ocenę 1.\nconst p = msg.payload.payload;\nconst ranking = p.attractions.map(a => {\n    const pref = p.weights[a.type] || 0.3;\n    const byHour = [];\n    for (let h = 0; h < 24; h++) {\n        const weather = a.indoor ? 0.8 : p.outdoor_comfort[h];\n        let score = pref * weather * (1 - p.crowd[a.id]);\n        if (a.type === 'plaza' && p.beach[h]) score = 1;\n        byHour.push(Math.round(score * 100) / 100);\n    }\n    return { id: a.id, name: a.name, score: Math.max(...byHour), byHour: byHour };\n});\nranking.sort((a, b) => b.score - a.score);\nnode.status({ text: 'najlepsza: ' + ranking[0].name });\nreturn {\n    topic: 'smarttour/agent/recommend/res',\n    payload: { from: 'recommend', to: 'coordinator', type: 'response', correlation_id: msg.payload.correlation_id, payload: { ranking: ranking } }\n};\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 560,
+        "y": 80,
+        "wires": [
+            [
+                "st_out053"
+            ]
+        ]
+    },
+    {
+        "id": "st_in055",
+        "type": "mqtt in",
+        "z": "st_tab052",
+        "name": "",
+        "topic": "smarttour/agent/recommend/req",
+        "qos": "1",
+        "datatype": "json",
+        "broker": "st_broker",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 240,
+        "y": 80,
+        "wires": [
+            [
+                "st_fn054"
+            ]
+        ]
+    },
+    {
+        "id": "st_tab056",
+        "type": "tab",
+        "label": "Planowanie",
+        "disabled": false,
+        "info": "Układa harmonogram algorytmem zachłannym."
+    },
+    {
+        "id": "st_out057",
+        "type": "mqtt out",
+        "z": "st_tab056",
+        "name": "",
+        "topic": "",
+        "qos": "",
+        "retain": "",
+        "respTopic": "",
+        "contentType": "",
+        "userProps": "",
+        "correl": "",
+        "expiry": "",
+        "broker": "st_broker",
+        "x": 800,
+        "y": 80,
+        "wires": []
+    },
+    {
+        "id": "st_fn058",
+        "type": "function",
+        "z": "st_tab056",
+        "name": "agent planowania",
+        "func": "const toMin = s => Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5));\nconst hhmm = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');\n\n// Algorytm zachłanny: w każdym kroku bierzemy najlepszą atrakcję,\n// do której zdążymy dojść i którą zdążymy zwiedzić.\n// Dalekie dojście obniża ocenę: każde 10 minut drogi odejmuje 0,1.\nconst p = msg.payload.payload;\nconst MIN_SCORE = 0.15;   // słabszych atrakcji nie proponujemy\nconst info = {};\np.attractions.forEach(a => info[a.id] = a);\n\nconst items = p.fixed.slice();              // punkty, które zostają z poprzedniego planu\nconst used = new Set(items.map(x => x.id));\nlet prev = items.length ? items[items.length - 1].id : null;   // gdzie teraz jesteśmy\nlet t = toMin(p.from);                      // od kiedy jesteśmy wolni\nconst dayEnd = toMin(p.to);\n\nwhile (t < dayEnd) {\n    let best = null;\n    for (const r of p.ranking) {\n        if (used.has(r.id)) continue;\n        const a = info[r.id];\n        const walk = prev && p.travel[prev] && p.travel[prev][a.id] !== undefined ? p.travel[prev][a.id] : (prev ? 15 : 0);\n        const start = t + walk;\n        const end = start + a.visit_min;\n        if (start < toMin(a.open) || end > toMin(a.close) || end > dayEnd) continue;\n        // liczy się najgorsza godzina w trakcie wizyty\n        let score = 1;\n        for (let h = Math.floor(start / 60); h * 60 < end; h++) score = Math.min(score, r.byHour[h]);\n        if (score < MIN_SCORE) continue;\n        const value = score - walk / 100;\n        if (!best || value > best.value) best = { a: a, start: start, end: end, value: value };\n    }\n    if (!best) break;\n    items.push({ id: best.a.id, name: best.a.name, type: best.a.type, indoor: best.a.indoor, start: hhmm(best.start), end: hhmm(best.end) });\n    used.add(best.a.id);\n    prev = best.a.id;\n    t = best.end;\n}\nnode.status({ text: items.length + ' punktów' });\nreturn {\n    topic: 'smarttour/agent/planner/res',\n    payload: { from: 'planner', to: 'coordinator', type: 'response', correlation_id: msg.payload.correlation_id, payload: { items: items } }\n};\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 560,
+        "y": 80,
+        "wires": [
+            [
+                "st_out057"
+            ]
+        ]
+    },
+    {
+        "id": "st_in059",
+        "type": "mqtt in",
+        "z": "st_tab056",
+        "name": "",
+        "topic": "smarttour/agent/planner/req",
+        "qos": "1",
+        "datatype": "json",
+        "broker": "st_broker",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 240,
+        "y": 80,
+        "wires": [
+            [
+                "st_fn058"
+            ]
+        ]
+    },
+    {
+        "id": "st_tab060",
+        "type": "tab",
+        "label": "Monitor",
+        "disabled": false,
+        "info": "Agent proaktywny: po alercie decyduje, czy plan trzeba zmienić."
+    },
+    {
+        "id": "st_out061",
+        "type": "mqtt out",
+        "z": "st_tab060",
+        "name": "",
+        "topic": "",
+        "qos": "",
+        "retain": "",
+        "respTopic": "",
+        "contentType": "",
+        "userProps": "",
+        "correl": "",
+        "expiry": "",
+        "broker": "st_broker",
+        "x": 800,
+        "y": 110,
+        "wires": []
+    },
+    {
+        "id": "st_fn062",
+        "type": "function",
+        "z": "st_tab060",
+        "name": "agent monitorujący",
+        "func": "const toMin = s => Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5));\n\n// Monitor pamięta aktualny plan i przy każdym alercie sprawdza, czy plan trzeba zmienić.\nif (msg.topic === 'smarttour/user/u1/plan') {\n    if (!msg.retain) context.set('plan', msg.payload.payload);   // stary plan zapamiętany przez broker pomijamy\n    return null;\n}\nconst a = msg.payload.payload;\nconst plan = context.get('plan');\nif (!plan) {\n    node.status({ text: 'alert ' + a.alert + ': nie ma jeszcze planu' });\n    return null;\n}\n\nlet replan = false;   // czy plan wymaga zmiany\nlet affected = [];    // punkty planu, które trzeba wymienić\nlet from = a.from;    // od której godziny planujemy od nowa\nlet text = '';        // początek powiadomienia dla użytkownika\n\nif (['rain', 'heat', 'smog', 'wind'].includes(a.alert)) {\n    // zła pogoda: szkodzi punktom w plenerze, które wypadają w czasie alertu\n    affected = plan.items.filter(x => !x.indoor && toMin(x.end) > toMin(a.from) && toMin(x.start) < toMin(a.to));\n    replan = affected.length > 0;\n    text = {\n        rain: 'O ' + a.from + ' zacznie padać.',\n        heat: 'Od ' + a.from + ' do ' + a.to + ' będzie upał.',\n        smog: 'Od ' + a.from + ' będzie smog.',\n        wind: 'Od ' + a.from + ' będzie silny wiatr.'\n    }[a.alert];\n}\nelse if (a.alert === 'beach') {\n    // pogoda plażowa: proponujemy plażę, jeśli nie ma jej w planie\n    replan = !plan.items.some(x => x.type === 'plaza');\n    text = 'Od ' + a.from + ' będzie dobra pogoda na plażę.';\n}\nelse if (a.alert === 'crowd' || a.alert === 'closed') {\n    // tłok albo zamknięcie: dotyczy jednej atrakcji, jeśli jest w planie\n    affected = plan.items.filter(x => x.id === a.id);\n    replan = affected.length > 0;\n    if (replan) {\n        from = affected[0].start;\n        text = (a.alert === 'crowd' ? 'Duży tłok: ' : 'Zamknięte: ') + affected[0].name + '.';\n    }\n}\nelse if (a.alert === 'event') {\n    // wydarzenie: proponujemy tylko wtedy, gdy użytkownik lubi ten typ atrakcji\n    replan = (plan.weights[a.type] || 0) >= 0.6 && !plan.items.some(x => x.id === a.id);\n    text = 'Nowe wydarzenie: ' + a.name + ' (' + a.from + '-' + a.to + ').';\n}\n\nif (!replan) {\n    node.status({ text: 'alert ' + a.alert + ': bez zmian w planie' });\n    return null;\n}\nnode.status({ fill: 'yellow', shape: 'dot', text: 'alert ' + a.alert + ': przeplanowanie od ' + from });\nreturn {\n    topic: 'smarttour/monitor/replan',\n    payload: {\n        from: 'monitor', to: 'coordinator', type: 'replan',\n        payload: { reason: a.alert, from: from, affected: affected.map(x => x.id), text: text }\n    }\n};\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 560,
+        "y": 110,
+        "wires": [
+            [
+                "st_out061"
+            ]
+        ]
+    },
+    {
+        "id": "st_in063",
+        "type": "mqtt in",
+        "z": "st_tab060",
+        "name": "",
+        "topic": "smarttour/+/alert",
+        "qos": "1",
+        "datatype": "json",
+        "broker": "st_broker",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 240,
+        "y": 80,
+        "wires": [
+            [
+                "st_fn062"
+            ]
+        ]
+    },
+    {
+        "id": "st_in064",
+        "type": "mqtt in",
+        "z": "st_tab060",
+        "name": "",
+        "topic": "smarttour/user/u1/plan",
+        "qos": "1",
+        "datatype": "json",
+        "broker": "st_broker",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 240,
+        "y": 140,
+        "wires": [
+            [
+                "st_fn062"
+            ]
+        ]
+    },
+    {
+        "id": "st_broker_ui",
+        "type": "mqtt-broker",
+        "name": "Mosquitto (panel)",
+        "broker": "localhost",
+        "port": "1883",
+        "clientid": "",
+        "autoConnect": true,
+        "usetls": false,
+        "protocolVersion": "4",
+        "keepalive": "60",
+        "cleansession": true,
+        "autoUnsubscribe": true,
+        "birthTopic": "",
+        "closeTopic": "",
+        "willTopic": ""
+    },
+    {
+        "id": "st_ui_wsl",
+        "type": "websocket-listener",
+        "path": "/ws/smarttour",
+        "wholemsg": "false"
+    },
+    {
+        "id": "st_ui_c1",
+        "type": "comment",
+        "z": "st_ui_tab",
+        "name": "1. Strona: http://localhost:1880/smarttour",
+        "info": "",
+        "x": 230,
+        "y": 40,
+        "wires": []
+    },
+    {
+        "id": "st_ui_http",
+        "type": "http in",
+        "z": "st_ui_tab",
+        "name": "GET /smarttour",
+        "url": "/smarttour",
+        "method": "get",
+        "upload": false,
+        "swaggerDoc": "",
+        "x": 160,
+        "y": 80,
+        "wires": [
+            [
+                "st_ui_tpl"
+            ]
+        ]
+    },
+    {
+        "id": "st_ui_tpl",
+        "type": "template",
+        "z": "st_ui_tab",
+        "name": "strona panelu",
+        "field": "payload",
+        "fieldType": "msg",
+        "format": "html",
+        "syntax": "plain",
+        "template": "<!DOCTYPE html>\n<html lang=\"pl\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>SmartTour - panel demo (wariant A)</title>\n<style>\n  /* Kolory warstw takie same jak na slajdach: dane niebieski, decyzje zielony, sterowanie pomaranczowy */\n  :root {\n    --dane: #2563eb; --dane-bg: #dbeafe;\n    --decyzje: #16a34a; --decyzje-bg: #dcfce7;\n    --sterowanie: #ea580c; --sterowanie-bg: #ffedd5;\n    --otoczenie: #6b7280; --otoczenie-bg: #f3f4f6;\n    --tlo: #f1f5f9; --karta: #ffffff; --tekst: #0f172a; --szary: #64748b; --linia: #e2e8f0;\n  }\n  * { box-sizing: border-box; }\n  body { margin: 0; font-family: \"Segoe UI\", system-ui, sans-serif; background: var(--tlo); color: var(--tekst); }\n  header { display: flex; align-items: center; justify-content: space-between; padding: 12px 22px; background: #0f172a; color: #fff; }\n  header h1 { margin: 0; font-size: 20px; font-weight: 600; }\n  header h1 span { color: #94a3b8; font-weight: 400; font-size: 15px; margin-left: 8px; }\n  #conn { font-size: 13px; padding: 4px 10px; border-radius: 12px; background: #7f1d1d; }\n  #conn.ok { background: #166534; }\n  main { display: grid; grid-template-columns: 270px 1fr 360px; gap: 16px; padding: 16px; height: calc(100vh - 56px); }\n  section { background: var(--karta); border-radius: 12px; padding: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.08); overflow: auto; }\n  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--szary); margin: 0 0 10px; }\n  h2:not(:first-child) { margin-top: 20px; }\n\n  /* Lewa kolumna: sterowanie */\n  .toggle { display: flex; gap: 6px; margin-bottom: 10px; }\n  .toggle button { flex: 1; }\n  button { font: inherit; font-size: 14px; border: 1px solid var(--linia); background: #fff; border-radius: 8px; padding: 9px 10px; cursor: pointer; text-align: left; transition: background .15s, border-color .15s; }\n  button:hover { background: #f8fafc; border-color: #cbd5e1; }\n  .toggle button { text-align: center; }\n  .toggle button.on { background: #0f172a; color: #fff; border-color: #0f172a; }\n  #btnPlan { width: 100%; background: var(--sterowanie); color: #fff; border: none; font-weight: 600; text-align: center; padding: 12px; }\n  #btnPlan:hover { filter: brightness(1.08); }\n  .scen { display: grid; gap: 6px; }\n  .scen button.last { border-color: var(--sterowanie); background: var(--sterowanie-bg); }\n  #btnReset { width: 100%; margin-top: 10px; text-align: center; color: var(--szary); }\n  .hint { font-size: 12px; color: var(--szary); margin-top: 12px; line-height: 1.4; }\n\n  /* Srodek: powiadomienie i plan */\n  #banner { border-radius: 10px; padding: 14px 16px; font-size: 17px; line-height: 1.4; background: var(--otoczenie-bg); color: var(--szary); margin-bottom: 14px; }\n  #banner.ready { background: var(--decyzje-bg); color: #14532d; }\n  #banner.replan { background: #fef9c3; color: #713f12; border-left: 5px solid #eab308; }\n  #banner.info { background: var(--otoczenie-bg); color: #334155; border-left: 5px solid #94a3b8; }\n  #banner small { display: block; font-size: 12px; opacity: .75; margin-bottom: 3px; text-transform: uppercase; letter-spacing: .05em; }\n  .dayhead { display: flex; justify-content: space-between; align-items: baseline; }\n  #profileLabel { font-size: 14px; color: var(--szary); }\n  #axis { position: relative; height: 44px; background: #f8fafc; border: 1px solid var(--linia); border-radius: 8px; margin: 8px 0 4px; overflow: hidden; }\n  #axis .seg { position: absolute; top: 6px; bottom: 6px; border-radius: 5px; font-size: 11px; color: #fff; padding: 2px 4px; overflow: hidden; white-space: nowrap; }\n  #axis .seg.in { background: var(--dane); }\n  #axis .seg.out { background: #f59e0b; }\n  #axis .bad { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(45deg, rgba(100,116,139,.18) 0 6px, transparent 6px 12px); border-left: 2px dashed #64748b; }\n  .ticks { display: flex; justify-content: space-between; font-size: 11px; color: var(--szary); margin-bottom: 12px; }\n  .item { display: grid; grid-template-columns: 110px 1fr auto; align-items: center; gap: 12px; padding: 11px 14px; border: 1px solid var(--linia); border-radius: 10px; margin-bottom: 8px; transition: background .4s; }\n  .item .time { font-variant-numeric: tabular-nums; font-weight: 600; }\n  .item .name { font-size: 16px; }\n  .item .meta { font-size: 12px; color: var(--szary); margin-top: 2px; }\n  .badge { font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 10px; text-transform: uppercase; letter-spacing: .04em; }\n  .b-new { background: var(--decyzje-bg); color: #166534; }\n  .b-keep { background: var(--otoczenie-bg); color: var(--szary); }\n  .b-moved { background: var(--dane-bg); color: #1e40af; }\n  .item.new { border-color: #86efac; background: #f0fdf4; }\n  .item.removed { opacity: .55; text-decoration: line-through; border-style: dashed; }\n  .b-removed { background: #fee2e2; color: #991b1b; }\n  #empty { color: var(--szary); padding: 30px; text-align: center; border: 2px dashed var(--linia); border-radius: 10px; }\n  #metrics { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 12px; }\n  .metric { background: #f8fafc; border: 1px solid var(--linia); border-radius: 8px; padding: 8px 10px; }\n  .metric b { display: block; font-size: 20px; }\n  .metric span { font-size: 11px; color: var(--szary); }\n\n  /* Prawa kolumna: agenci i log MQTT */\n  .layer { border-radius: 8px; padding: 6px 8px 8px; margin-bottom: 6px; }\n  .layer > div:first-child { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 5px; font-weight: 600; }\n  .lamps { display: flex; flex-wrap: wrap; gap: 6px; }\n  .lamp { font-size: 12px; padding: 5px 9px; border-radius: 14px; background: #fff; border: 1px solid var(--linia); display: flex; align-items: center; gap: 6px; transition: box-shadow .2s; }\n  .lamp::before { content: \"\"; width: 9px; height: 9px; border-radius: 50%; background: #cbd5e1; transition: background .15s; }\n  .lamp.flash::before { background: currentColor; }\n  .lamp.flash { box-shadow: 0 0 0 3px rgba(0,0,0,.08); font-weight: 600; }\n  .l-dane { background: var(--dane-bg); color: var(--dane); }\n  .l-decyzje { background: var(--decyzje-bg); color: var(--decyzje); }\n  .l-sterowanie { background: var(--sterowanie-bg); color: var(--sterowanie); }\n  .l-otoczenie { background: var(--otoczenie-bg); color: var(--otoczenie); }\n  #broker { text-align: center; font-size: 12px; color: var(--szary); margin: 2px 0 8px; }\n  #count { font-size: 13px; margin: 8px 0; }\n  #count b { font-size: 22px; }\n  #log { font-family: Consolas, monospace; font-size: 12px; }\n  #log > div { padding: 5px 6px; border-bottom: 1px solid #f1f5f9; display: grid; grid-template-columns: 1fr auto; gap: 6px; }\n  #log > div.fresh { background: #fefce8; }\n  #log .ty { font-size: 10px; padding: 1px 6px; border-radius: 8px; background: var(--otoczenie-bg); color: var(--szary); height: fit-content; }\n  #log .ty.alert, #log .ty.replan { background: #fef9c3; color: #854d0e; }\n  #log .ty.plan, #log .ty.notify { background: var(--decyzje-bg); color: #166534; }\n  #log .det { color: var(--szary); font-size: 11px; }\n</style>\n</head>\n<body>\n<header>\n  <h1>SmartTour <span>wariant A (bez LLM) &middot; Gdańsk &middot; panel demo</span></h1>\n  <div id=\"conn\">łączenie...</div>\n</header>\n<main>\n  <!-- LEWA KOLUMNA: to samo co przyciski inject w zakladkach Uzytkownik i Symulator -->\n  <section>\n    <h2>Użytkownik</h2>\n    <div class=\"toggle\">\n      <button data-profile=\"rodzina\" class=\"on\">Rodzina</button>\n      <button data-profile=\"para\">Para</button>\n    </div>\n    <button id=\"btnPlan\">Zaplanuj dzień (10:00-18:00)</button>\n\n    <h2>Zdarzenia w mieście (Symulator)</h2>\n    <div class=\"scen\" id=\"scen\"></div>\n    <button id=\"btnReset\">Reset: pogodnie, bez zdarzeń</button>\n    <div class=\"hint\">Panel tylko wysyła te same komunikaty co przyciski w Node-RED i wyświetla wiadomości z brokera MQTT. Nie liczy niczego sam.</div>\n  </section>\n\n  <!-- SRODEK: to, co widzi turysta -->\n  <section>\n    <h2>Powiadomienie</h2>\n    <div id=\"banner\"><small>czekam</small>Wybierz profil i kliknij „Zaplanuj dzień”.</div>\n    <div class=\"dayhead\"><h2>Plan dnia</h2><div id=\"profileLabel\"></div></div>\n    <div id=\"axis\"></div>\n    <div class=\"ticks\"><span>10:00</span><span>12:00</span><span>14:00</span><span>16:00</span><span>18:00</span></div>\n    <div id=\"plan\"><div id=\"empty\">Brak planu</div></div>\n    <div id=\"metrics\"></div>\n  </section>\n\n  <!-- PRAWA KOLUMNA: architektura na zywo -->\n  <section>\n    <h2>Agenci (miga nadawca wiadomości)</h2>\n    <div class=\"layer l-sterowanie\"><div>Sterowanie</div><div class=\"lamps\"><span class=\"lamp\" id=\"a-coordinator\">Koordynator</span><span class=\"lamp\" id=\"a-monitor\">Monitor</span></div></div>\n    <div class=\"layer l-decyzje\"><div>Decyzje</div><div class=\"lamps\"><span class=\"lamp\" id=\"a-recommend\">Rekomendacje</span><span class=\"lamp\" id=\"a-planner\">Planowanie</span></div></div>\n    <div class=\"layer l-dane\"><div>Dane</div><div class=\"lamps\"><span class=\"lamp\" id=\"a-profile\">Profil</span><span class=\"lamp\" id=\"a-weather\">Pogoda</span><span class=\"lamp\" id=\"a-attractions\">Atrakcje</span><span class=\"lamp\" id=\"a-crowd\">Tłum i Transport</span></div></div>\n    <div id=\"broker\">&#8597; wszystko przez broker MQTT (Mosquitto) &#8597;</div>\n    <div class=\"layer l-otoczenie\"><div>Otoczenie</div><div class=\"lamps\"><span class=\"lamp\" id=\"a-user\">Użytkownik</span><span class=\"lamp\" id=\"a-simulator\">Symulator</span></div></div>\n    <div id=\"count\">Wiadomości w tym przebiegu: <b id=\"cnt\">0</b></div>\n    <h2>Ruch MQTT (najnowsze u góry)</h2>\n    <div id=\"log\"></div>\n  </section>\n</main>\n\n<script>\n// Scenariusze: te same nazwy co w bloku \"scenariusz\" w zakladce Symulator\nconst SCENARIOS = [\n  ['deszcz', '🌧️ Deszcz od 12:00'],\n  ['upal', '🔥 Upał 12:00-16:00'],\n  ['smog', '🏭 Smog od 12:00'],\n  ['wiatr', '💨 Silny wiatr od 12:00'],\n  ['plaza', '🏖️ Pogoda plażowa od 13:00'],\n  ['tlok', '👥 Tłok w Hali Targowej'],\n  ['zamkniecie', '🚧 Zamknięty Żuraw'],\n  ['festiwal', '🎵 Festiwal 14:00-18:00']\n];\nconst NAMES = { user: 'Użytkownik', simulator: 'Symulator', coordinator: 'Koordynator', monitor: 'Monitor', profile: 'Profil',\n  weather: 'Pogoda', attractions: 'Atrakcje', crowd: 'Tłum', recommend: 'Rekomendacje', planner: 'Planowanie' };\nconst SRC_TO = { weather: 'weather', crowd: 'crowd', closures: 'attractions', events: 'attractions' };\nconst TYPES = { historia: 'historia', sztuka: 'sztuka', natura: 'natura', plaza: 'plaża', gastronomia: 'gastronomia', rozrywka: 'rozrywka' };\nconst ALERTS = { rain: 'deszcz', heat: 'upał', smog: 'smog', wind: 'wiatr', beach: 'pogoda plażowa', crowd: 'tłok', closed: 'zamknięcie', event: 'wydarzenie' };\nconst DAY_FROM = 10 * 60, DAY_TO = 18 * 60;\nconst $ = id => document.getElementById(id);\nconst toMin = s => Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5));\n\nlet profile = 'rodzina';\nlet plan = null, prevPlan = null;\nlet replanSeen = false;      // czy od ostatniego planu przyszlo zadanie replan od Monitora\nlet badWindows = [];         // okna zlej pogody z alertow (do zakreskowania na osi)\nlet count = 0;\nlet alertTimer = null;\nlet ws;\n\n// ---------- Polaczenie WebSocket z Node-RED ----------\nfunction connect() {\n  ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws/smarttour');\n  ws.onopen = () => { $('conn').textContent = 'połączono z Node-RED'; $('conn').className = 'ok'; };\n  ws.onclose = () => { $('conn').textContent = 'brak połączenia, ponawiam...'; $('conn').className = ''; setTimeout(connect, 2000); };\n  ws.onmessage = e => { try { onMqtt(JSON.parse(e.data)); } catch (err) { console.error(err); } };\n}\nfunction send(cmd) {\n  if (!ws || ws.readyState !== 1) return alert('Brak połączenia z Node-RED');\n  count = 0; $('cnt').textContent = '0';\n  ws.send(JSON.stringify(cmd));\n}\n\n// ---------- Przyciski ----------\ndocument.querySelectorAll('[data-profile]').forEach(b => b.onclick = () => {\n  profile = b.dataset.profile;\n  document.querySelectorAll('[data-profile]').forEach(x => x.classList.toggle('on', x === b));\n});\n$('btnPlan').onclick = () => { markScenario(null); send({ cmd: 'plan', profile: profile }); };\n$('btnReset').onclick = () => {\n  markScenario(null); badWindows = []; plan = null; prevPlan = null; replanSeen = false;\n  renderPlan(); setBanner('', 'czekam', 'Pogodnie, bez zdarzeń. Kliknij „Zaplanuj dzień”.');\n  send({ cmd: 'sim', scenario: 'reset' });\n};\nSCENARIOS.forEach(([id, label]) => {\n  const b = document.createElement('button');\n  b.textContent = label; b.dataset.scen = id;\n  b.onclick = () => { markScenario(id); send({ cmd: 'sim', scenario: id }); };\n  $('scen').appendChild(b);\n});\nfunction markScenario(id) { document.querySelectorAll('[data-scen]').forEach(b => b.classList.toggle('last', b.dataset.scen === id)); }\n\n// ---------- Wiadomosci z brokera ----------\nfunction onMqtt(m) {\n  if (m.retain) return;   // wiadomosci zapamietane przez broker (np. ostatnia prognoza) nie sa nowym ruchem\n  const d = m.data || {};\n  const isSrc = m.topic.startsWith('smarttour/src/');\n  const from = isSrc ? 'simulator' : (d.from || '?');\n  const to = isSrc ? SRC_TO[m.topic.split('/')[2]] : (d.to || '?');\n  const type = isSrc ? 'źródło' : (d.type || '?');\n  count++; $('cnt').textContent = count;\n  flash(from);\n  addLog(from, to, type, d.correlation_id, details(m, d, isSrc), type);\n\n  if (type === 'alert') onAlert(d.payload);\n  if (type === 'replan') { replanSeen = true; clearTimeout(alertTimer); }\n  if (m.topic.endsWith('/plan')) { prevPlan = plan; plan = d.payload; renderPlan(); }\n  if (m.topic.endsWith('/notify')) setBanner(replanSeen ? 'replan' : 'ready', replanSeen ? 'przeplanowanie (Monitor)' : 'nowy plan', d.payload.text);\n  if (m.topic.endsWith('/notify')) replanSeen = false;\n}\nfunction details(m, d, isSrc) {\n  const p = d.payload || {};\n  if (isSrc) return m.topic.replace('smarttour/', '');\n  if (d.type === 'alert') return 'alert: ' + (ALERTS[p.alert] || p.alert) + (p.from ? ' od ' + p.from : '') + (p.id ? ' (' + p.id + ')' : '');\n  if (d.type === 'replan') return 'powód: ' + (ALERTS[p.reason] || p.reason) + ', od ' + p.from;\n  if (d.type === 'plan') return (p.items || []).length + ' punktów';\n  if (d.type === 'request' && d.to === 'coordinator') return 'profil: ' + p.profile;\n  return '';\n}\nfunction onAlert(a) {\n  if (['rain', 'heat', 'smog', 'wind'].includes(a.alert)) { badWindows.push(a); renderAxis(); }\n  // Monitor nie publikuje \"ignoruje\", wiec po chwili ciszy pokazujemy, ze planu nie zmienil\n  clearTimeout(alertTimer);\n  alertTimer = setTimeout(() => {\n    if (!replanSeen) setBanner('info', 'Monitor: bez zmian',\n      'Alert „' + (ALERTS[a.alert] || a.alert) + '” nie dotyczy Twojego planu ani profilu, więc plan zostaje bez zmian (brak zbędnego powiadomienia).');\n  }, 1200);\n}\n\n// ---------- Rysowanie ----------\nfunction setBanner(cls, label, text) { $('banner').className = cls; $('banner').innerHTML = '<small>' + label + '</small>' + esc(text); }\nfunction esc(s) { return String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]); }\nfunction flash(agent) {\n  const el = $('a-' + agent); if (!el) return;\n  el.classList.add('flash'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('flash'), 700);\n}\nfunction addLog(from, to, type, cid, det, cls) {\n  const row = document.createElement('div');\n  row.className = 'fresh';\n  row.innerHTML = '<div>' + (NAMES[from] || from) + ' &rarr; ' + (NAMES[to] || to) +\n    (cid ? ' <span class=\"det\">' + cid + '</span>' : '') + (det ? '<div class=\"det\">' + esc(det) + '</div>' : '') +\n    '</div><span class=\"ty ' + cls + '\">' + type + '</span>';\n  $('log').prepend(row);\n  setTimeout(() => row.classList.remove('fresh'), 1500);\n  while ($('log').children.length > 60) $('log').lastChild.remove();\n}\nfunction pct(min) { return Math.max(0, Math.min(100, (min - DAY_FROM) / (DAY_TO - DAY_FROM) * 100)); }\nfunction renderAxis() {\n  let h = '';\n  badWindows.forEach(w => { h += '<div class=\"bad\" title=\"' + ALERTS[w.alert] + '\" style=\"left:' + pct(toMin(w.from)) + '%;width:' + (pct(toMin(w.to)) - pct(toMin(w.from))) + '%\"></div>'; });\n  (plan ? plan.items : []).forEach(x => {\n    h += '<div class=\"seg ' + (x.indoor ? 'in' : 'out') + '\" title=\"' + esc(x.name) + '\" style=\"left:' + pct(toMin(x.start)) + '%;width:' +\n      (pct(toMin(x.end)) - pct(toMin(x.start))) + '%\">' + esc(x.name) + '</div>';\n  });\n  $('axis').innerHTML = h;\n}\nfunction renderPlan() {\n  renderAxis();\n  if (!plan) { $('plan').innerHTML = '<div id=\"empty\">Brak planu</div>'; $('metrics').innerHTML = ''; $('profileLabel').textContent = ''; return; }\n  $('profileLabel').textContent = 'profil: ' + plan.profile;\n  const diff = replanSeen && prevPlan;   // oznaczenia zmian tylko po przeplanowaniu przez Monitora\n  let h = '';\n  plan.items.forEach(x => {\n    let badge = '', cls = '';\n    if (diff) {\n      const old = prevPlan.items.find(o => o.id === x.id);\n      if (!old) { badge = '<span class=\"badge b-new\">nowe</span>'; cls = 'new'; }\n      else if (old.start === x.start) badge = '<span class=\"badge b-keep\">zostaje</span>';\n      else badge = '<span class=\"badge b-moved\">przesunięte z ' + old.start + '</span>';\n    }\n    h += item(x, cls, badge);\n  });\n  if (diff) prevPlan.items.filter(o => !plan.items.some(x => x.id === o.id))\n    .forEach(o => { h += item(o, 'removed', '<span class=\"badge b-removed\">usunięte</span>'); });\n  $('plan').innerHTML = h;\n  renderMetrics();\n}\nfunction item(x, cls, badge) {\n  return '<div class=\"item ' + cls + '\"><div class=\"time\">' + x.start + '-' + x.end + '</div><div><div class=\"name\">' + esc(x.name) +\n    '</div><div class=\"meta\">' + (x.indoor ? '🏛️ pod dachem' : '🌳 plener') + ' &middot; ' + (TYPES[x.type] || x.type) + '</div></div>' + badge + '</div>';\n}\nfunction renderMetrics() {\n  const m = plan.metrics;\n  if (!m) { $('metrics').innerHTML = ''; return; }\n  const box = (v, l) => '<div class=\"metric\"><b>' + v + '</b><span>' + l + '</span></div>';\n  $('metrics').innerHTML = box(m.count, 'punktów w planie') + box(m.travel_min + ' min', 'łącznie przejść') +\n    box(m.indoor + ' / ' + m.outdoor, 'pod dachem / plener') + box(m.free_min + ' min', 'wolnego czasu') + box(m.ms + ' ms', 'czas planowania');\n}\nconnect();\n</script>\n</body>\n</html>\n",
+        "output": "str",
+        "x": 380,
+        "y": 80,
+        "wires": [
+            [
+                "st_ui_hres"
+            ]
+        ]
+    },
+    {
+        "id": "st_ui_hres",
+        "type": "http response",
+        "z": "st_ui_tab",
+        "name": "",
+        "statusCode": "",
+        "headers": {
+            "content-type": "text/html; charset=utf-8"
+        },
+        "x": 570,
+        "y": 80,
+        "wires": []
+    },
+    {
+        "id": "st_ui_c2",
+        "type": "comment",
+        "z": "st_ui_tab",
+        "name": "2. Przyciski ze strony -> te same bloki co inject",
+        "info": "",
+        "x": 250,
+        "y": 140,
+        "wires": []
+    },
+    {
+        "id": "st_ui_wsin",
+        "type": "websocket in",
+        "z": "st_ui_tab",
+        "name": "komendy z panelu",
+        "server": "st_ui_wsl",
+        "client": "",
+        "x": 170,
+        "y": 200,
+        "wires": [
+            [
+                "st_ui_cmd"
+            ]
+        ]
+    },
+    {
+        "id": "st_ui_cmd",
+        "type": "function",
+        "z": "st_ui_tab",
+        "name": "komenda",
+        "outputs": 2,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "func": "// Komenda ze strony: { cmd: 'plan', profile } albo { cmd: 'sim', scenario }.\n// Wyjscie 1 -> zakladka Uzytkownik (jak przycisk 'zaplanuj dzien'), wyjscie 2 -> Symulator.\nconst SCENARIOS = ['reset', 'deszcz', 'upal', 'smog', 'wiatr', 'plaza', 'tlok', 'zamkniecie', 'festiwal'];\nlet c;\ntry { c = JSON.parse(msg.payload); } catch (e) { return null; }\nif (c.cmd === 'plan' && ['rodzina', 'para'].includes(c.profile)) {\n    node.status({ text: 'plan: ' + c.profile });\n    return [{ payload: c.profile }, null];\n}\nif (c.cmd === 'sim' && SCENARIOS.includes(c.scenario)) {\n    node.status({ text: 'scenariusz: ' + c.scenario });\n    return [null, { payload: c.scenario }];\n}\nreturn null;\n",
+        "x": 380,
+        "y": 200,
+        "wires": [
+            [
+                "st_ui_lo_user"
+            ],
+            [
+                "st_ui_lo_sim"
+            ]
+        ]
+    },
+    {
+        "id": "st_ui_lo_user",
+        "type": "link out",
+        "z": "st_ui_tab",
+        "name": "do: Użytkownik",
+        "mode": "link",
+        "links": [
+            "st_ui_li_user"
+        ],
+        "x": 555,
+        "y": 180,
+        "wires": []
+    },
+    {
+        "id": "st_ui_lo_sim",
+        "type": "link out",
+        "z": "st_ui_tab",
+        "name": "do: Symulator",
+        "mode": "link",
+        "links": [
+            "st_ui_li_sim"
+        ],
+        "x": 555,
+        "y": 220,
+        "wires": []
+    },
+    {
+        "id": "st_ui_li_user",
+        "type": "link in",
+        "z": "st_tab001",
+        "name": "z panelu (UI)",
+        "links": [
+            "st_ui_lo_user"
+        ],
+        "x": 115,
+        "y": 190,
+        "wires": [
+            [
+                "st_fn003"
+            ]
+        ]
+    },
+    {
+        "id": "st_ui_li_sim",
+        "type": "link in",
+        "z": "st_tab011",
+        "name": "z panelu (UI)",
+        "links": [
+            "st_ui_lo_sim"
+        ],
+        "x": 115,
+        "y": 600,
+        "wires": [
+            [
+                "st_fn013"
+            ]
+        ]
+    },
+    {
+        "id": "st_ui_c3",
+        "type": "comment",
+        "z": "st_ui_tab",
+        "name": "3. Kazda wiadomosc z brokera -> strona (osobne polaczenie!)",
+        "info": "",
+        "x": 280,
+        "y": 280,
+        "wires": []
+    },
+    {
+        "id": "st_ui_mqin",
+        "type": "mqtt in",
+        "z": "st_ui_tab",
+        "name": "",
+        "topic": "smarttour/#",
+        "qos": "1",
+        "datatype": "json",
+        "broker": "st_broker_ui",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 160,
+        "y": 340,
+        "wires": [
+            [
+                "st_ui_fwd"
+            ]
+        ]
+    },
+    {
+        "id": "st_ui_fwd",
+        "type": "function",
+        "z": "st_ui_tab",
+        "name": "do przeglądarki",
+        "outputs": 1,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "func": "// Przekazuje wiadomosc MQTT do wszystkich otwartych stron panelu.\nmsg.payload = JSON.stringify({ topic: msg.topic, retain: msg.retain === true, data: msg.payload });\ndelete msg._session;   // bez _session websocket wysyla do wszystkich polaczonych stron\nreturn msg;\n",
+        "x": 380,
+        "y": 340,
+        "wires": [
+            [
+                "st_ui_wsout"
+            ]
+        ]
+    },
+    {
+        "id": "st_ui_wsout",
+        "type": "websocket out",
+        "z": "st_ui_tab",
+        "name": "do panelu",
+        "server": "st_ui_wsl",
+        "client": "",
+        "x": 580,
+        "y": 340,
+        "wires": []
+    }
+]
