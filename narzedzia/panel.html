@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SmartTour - panel demo (wariant A)</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <style>
   /* Kolory warstw takie same jak na slajdach: dane niebieski, decyzje zielony, sterowanie pomaranczowy */
   :root {
@@ -70,6 +72,22 @@
   .metric b { display: block; font-size: 20px; }
   .metric span { font-size: 11px; color: var(--szary); }
 
+  /* Mapa Gdanska (Leaflet + OSRM) */
+  .maphead { display: flex; justify-content: space-between; align-items: baseline; margin-top: 10px; }
+  #routeInfo { font-size: 12px; color: var(--szary); }
+  #map { height: 270px; border-radius: 10px; border: 1px solid var(--linia); margin: 6px 0 12px; background: #e2e8f0; z-index: 1; }
+  #map.offline { height: auto; padding: 14px; text-align: center; font-size: 13px; color: var(--szary); }
+  .pin { width: 28px; height: 28px; border-radius: 50%; color: #fff; font: 700 13px/24px "Segoe UI", sans-serif; text-align: center; border: 2px solid #fff; box-shadow: 0 2px 5px rgba(0,0,0,.35); }
+  .pin.in { background: var(--dane); }
+  .pin.out { background: #f59e0b; }
+  .pin.new { box-shadow: 0 0 0 3px #16a34a, 0 2px 6px rgba(0,0,0,.35); }
+  .pin.rem { background: #dc2626; font-size: 12px; opacity: .85; }
+  .pin.cat { width: 14px; height: 14px; background: #64748b; border: 2px solid #fff; line-height: 10px; opacity: .8; }
+  .pop-btns { display: flex; gap: 6px; margin-top: 8px; }
+  .pop-btns button { font-size: 12px; padding: 5px 8px; border-radius: 6px; }
+  .pop-btns .b-cr { border-color: #f59e0b; background: #fef3c7; }
+  .pop-btns .b-cl { border-color: #ef4444; background: #fee2e2; }
+
   /* Prawa kolumna: agenci i log MQTT */
   .layer { border-radius: 8px; padding: 6px 8px 8px; margin-bottom: 6px; }
   .layer > div:first-child { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 5px; font-weight: 600; }
@@ -122,6 +140,8 @@
     <div class="dayhead"><h2>Plan dnia</h2><div id="profileLabel"></div></div>
     <div id="axis"></div>
     <div class="ticks"><span>10:00</span><span>12:00</span><span>14:00</span><span>16:00</span><span>18:00</span></div>
+    <div class="maphead"><h2>Mapa Gdańska (kliknij pin, żeby wywołać zdarzenie)</h2><div id="routeInfo"></div></div>
+    <div id="map"></div>
     <div id="plan"><div id="empty">Brak planu</div></div>
     <div id="metrics"></div>
   </section>
@@ -168,6 +188,90 @@ let badWindows = [];         // okna zlej pogody z alertow (do zakreskowania na 
 let count = 0;
 let alertTimer = null;
 let ws;
+let map = null, mapLayer = null, routeReq = 0;
+
+// ---------- Mapa Gdanska (Leaflet + trasy OSRM z fallbackiem offline) ----------
+function initMap() {
+  if (typeof L === 'undefined') {
+    $('map').className = 'offline';
+    $('map').textContent = 'Mapa offline (brak dostępu do internetu) — oś czasu, plan i komunikacja MQTT działają normalnie.';
+    return;
+  }
+  map = L.map('map', { zoomControl: true }).setView([54.372, 18.635], 12);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 18, attribution: '&copy; OpenStreetMap'
+  }).addTo(map);
+  mapLayer = L.layerGroup().addTo(map);
+}
+function pinIcon(cls, txt) {
+  const sz = cls === 'cat' ? [14, 14] : [28, 28];
+  return L.divIcon({ className: '', html: '<div class="pin ' + cls + '">' + txt + '</div>', iconSize: sz, iconAnchor: [sz[0] / 2, sz[1] / 2] });
+}
+function popupHtml(a, sub) {
+  return '<b>' + esc(a.name) + '</b><br><span style="color:#64748b;font-size:12px">' +
+    (a.indoor ? '🏛️ pod dachem' : '🌳 plener') + ' · ' + (TYPES[a.type] || a.type) + (sub ? '<br>' + esc(sub) : '') +
+    '</span><div class="pop-btns">' +
+    '<button class="b-cr" onclick="mapAction(\'crowd\',\'' + a.id + '\')">👥 Zatłocz (95%)</button>' +
+    '<button class="b-cl" onclick="mapAction(\'close\',\'' + a.id + '\')">🚧 Zamknij</button></div>';
+}
+window.mapAction = function(cmd, id) {
+  if (map) map.closePopup();
+  markScenario(null);
+  send({ cmd: cmd, id: id });
+};
+async function drawRoute(pts) {
+  const myReq = ++routeReq;
+  if (pts.length < 2) { $('routeInfo').textContent = ''; return; }
+  const coords = pts.map(p => p.lon + ',' + p.lat).join(';');
+  const url = 'https://router.project-osrm.org/route/v1/foot/' + coords + '?overview=full&geometries=geojson';
+  try {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 2500);
+    const r = await fetch(url, { signal: ctrl.signal });
+    clearTimeout(t);
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const j = await r.json();
+    if (myReq !== routeReq || !j.routes || !j.routes[0]) return;
+    const rt = j.routes[0];
+    const latlngs = rt.geometry.coordinates.map(c => [c[1], c[0]]);
+    L.polyline(latlngs, { color: '#2563eb', weight: 4, opacity: 0.8 }).addTo(mapLayer);
+    $('routeInfo').textContent = 'trasa ulicami (OSRM): ' + (rt.distance / 1000).toFixed(1) + ' km';
+  } catch (e) {
+    if (myReq !== routeReq) return;
+    L.polyline(pts.map(p => [p.lat, p.lon]), { color: '#64748b', weight: 3, dashArray: '6 6', opacity: 0.8 }).addTo(mapLayer);
+    $('routeInfo').textContent = 'odcinki proste (fallback bez OSRM)';
+  }
+}
+function renderMap(diff) {
+  if (!map || !mapLayer) return;
+  mapLayer.clearLayers();
+  $('routeInfo').textContent = '';
+  if (!plan) { map.setView([54.372, 18.635], 12); return; }
+  const inPlan = new Set(plan.items.map(x => x.id));
+  const bounds = [];
+  // Pozostale atrakcje z katalogu jako dyskretne szare kropki (tez klikalne!)
+  (plan.catalog || []).filter(a => !inPlan.has(a.id) && a.lat && a.lon).forEach(a => {
+    L.marker([a.lat, a.lon], { icon: pinIcon('cat', '') }).bindPopup(popupHtml(a, 'poza planem')).addTo(mapLayer);
+  });
+  // Usuniete punkty po przeplanowaniu
+  if (diff && prevPlan) {
+    prevPlan.items.filter(o => !inPlan.has(o.id) && o.lat && o.lon).forEach(o => {
+      L.marker([o.lat, o.lon], { icon: pinIcon('rem', '✕') }).bindPopup(popupHtml(o, 'usunięte z planu')).addTo(mapLayer);
+      bounds.push([o.lat, o.lon]);
+    });
+  }
+  // Punkty aktualnego planu (ponumerowane 1..N)
+  const pts = plan.items.filter(x => x.lat && x.lon);
+  pts.forEach((x, i) => {
+    const isNew = diff && prevPlan && !prevPlan.items.some(o => o.id === x.id);
+    const cls = (x.indoor ? 'in' : 'out') + (isNew ? ' new' : '');
+    L.marker([x.lat, x.lon], { icon: pinIcon(cls, String(i + 1)), zIndexOffset: 500 })
+      .bindPopup(popupHtml(x, 'w planie: ' + x.start + '-' + x.end)).addTo(mapLayer);
+    bounds.push([x.lat, x.lon]);
+  });
+  if (bounds.length) map.fitBounds(bounds, { padding: [30, 30], maxZoom: 15 });
+  drawRoute(pts);
+}
 
 // ---------- Polaczenie WebSocket z Node-RED ----------
 function connect() {
@@ -267,9 +371,10 @@ function renderAxis() {
 }
 function renderPlan() {
   renderAxis();
+  const diff = replanSeen && prevPlan;   // oznaczenia zmian tylko po przeplanowaniu przez Monitora
+  renderMap(diff);
   if (!plan) { $('plan').innerHTML = '<div id="empty">Brak planu</div>'; $('metrics').innerHTML = ''; $('profileLabel').textContent = ''; return; }
   $('profileLabel').textContent = 'profil: ' + plan.profile;
-  const diff = replanSeen && prevPlan;   // oznaczenia zmian tylko po przeplanowaniu przez Monitora
   let h = '';
   plan.items.forEach(x => {
     let badge = '', cls = '';
@@ -297,6 +402,7 @@ function renderMetrics() {
   $('metrics').innerHTML = box(m.count, 'punktów w planie') + box(m.travel_min + ' min', 'łącznie przejść') +
     box(m.indoor + ' / ' + m.outdoor, 'pod dachem / plener') + box(m.free_min + ' min', 'wolnego czasu') + box(m.ms + ' ms', 'czas planowania');
 }
+initMap();
 connect();
 </script>
 </body>

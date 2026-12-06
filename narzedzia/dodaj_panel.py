@@ -13,14 +13,22 @@ HTML = Path(__file__).with_name("panel.html").read_text(encoding="utf-8")
 flows = json.loads(SRC.read_text(encoding="utf-8"))
 by_id = {n["id"]: n for n in flows}
 
-# ---------- 1. Metryki planu w Koordynatorze (plan bez zmian, dochodzi pole metrics) ----------
+# ---------- 1. Metryki planu + wspolrzedne do mapy w Koordynatorze (logika bez zmian) ----------
 koord = by_id["st_fn027"] if "st_fn027" in by_id else next(n for n in flows if n.get("name") == "koordynator")
 f = koord["func"]
 old_run = "runs[id] = { window: window, fixed: fixed, reason: reason, parts: {} };"
 new_run = "runs[id] = { window: window, fixed: fixed, reason: reason, parts: {}, t0: Date.now() };"
 old_plan = "const plan = { profile: p.profile.profile, weights: p.profile.weights, items: p.planner.items };"
-new_plan = """// Metryki planu (pod porownanie wariantu A z B): liczba punktow, przejscia, plener, wolny czas, czas liczenia.
-        const items = p.planner.items;
+new_plan = """// Metryki planu (pod porownanie wariantu A z B) + wspolrzedne lat/lon pod mape w panelu.
+        const byId = {};
+        p.attractions.attractions.forEach(a => byId[a.id] = a);
+        const items = p.planner.items.map(x => {
+            const a = byId[x.id];
+            return a ? Object.assign({}, x, { lat: a.lat, lon: a.lon }) : x;
+        });
+        const catalog = p.attractions.attractions.map(a => ({
+            id: a.id, name: a.name, type: a.type, indoor: a.indoor, lat: a.lat, lon: a.lon
+        }));
         let travel = 0, busy = 0;
         items.forEach((x, i) => {
             busy += toMin(x.end) - toMin(x.start);
@@ -38,9 +46,22 @@ new_plan = """// Metryki planu (pod porownanie wariantu A z B): liczba punktow, 
             free_min: toMin(req.to) - toMin(req.from) - busy - travel,
             ms: Date.now() - run.t0
         };
-        const plan = { profile: p.profile.profile, weights: p.profile.weights, items: items, metrics: metrics };"""
+        const plan = { profile: p.profile.profile, weights: p.profile.weights, items: items, catalog: catalog, metrics: metrics };"""
 assert old_run in f and old_plan in f, "Kod Koordynatora sie zmienil, popraw dodaj_panel.py"
 koord["func"] = f.replace(old_run, new_run).replace(old_plan, new_plan)
+
+# ---------- 1b. Dynamiczne zdarzenia z mapy (crowd:<id> i close:<id>) w Symulatorze ----------
+sim = by_id["st_fn013"] if "st_fn013" in by_id else next(n for n in flows if n.get("name") == "scenariusz")
+sf = sim["func"]
+old_sim_end = "node.status({ text: 'ostatnio: ' + msg.payload });"
+new_sim_end = """if (typeof msg.payload === 'string' && msg.payload.startsWith('crowd:')) {
+    send('crowd', [{ id: msg.payload.slice(6), level: 0.95 }]);
+} else if (typeof msg.payload === 'string' && msg.payload.startsWith('close:')) {
+    send('closures', [msg.payload.slice(6)]);
+}
+node.status({ text: 'ostatnio: ' + msg.payload });"""
+assert old_sim_end in sf, "Kod Symulatora sie zmienil, popraw dodaj_panel.py"
+sim["func"] = sf.replace(old_sim_end, new_sim_end)
 
 # ---------- 2. Zakladka Panel (UI) ----------
 TAB = "st_ui_tab"
@@ -81,6 +102,11 @@ nodes = [
              "if (c.cmd === 'sim' && SCENARIOS.includes(c.scenario)) {\n"
              "    node.status({ text: 'scenariusz: ' + c.scenario });\n"
              "    return [null, { payload: c.scenario }];\n"
+             "}\n"
+             "if ((c.cmd === 'crowd' || c.cmd === 'close') && typeof c.id === 'string' && /^[a-z0-9_]+$/.test(c.id)) {\n"
+             "    const tag = c.cmd + ':' + c.id;\n"
+             "    node.status({ text: 'mapa: ' + tag });\n"
+             "    return [null, { payload: tag }];\n"
              "}\n"
              "return null;\n",
      "x": 380, "y": 200, "wires": [["st_ui_lo_user"], ["st_ui_lo_sim"]]},
