@@ -16,86 +16,112 @@
   }
   * { box-sizing: border-box; }
   body { margin: 0; font-family: "Segoe UI", system-ui, sans-serif; background: var(--tlo); color: var(--tekst); }
-  header { display: flex; align-items: center; justify-content: space-between; padding: 10px 20px; background: #0f172a; color: #fff; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 18px; background: #0f172a; color: #fff; }
   header h1 { margin: 0; font-size: 18px; font-weight: 600; }
   header h1 span { color: #94a3b8; font-weight: 400; font-size: 14px; margin-left: 8px; }
+  .hbar { display: flex; align-items: center; gap: 8px; }
+  .hbtn { font: inherit; font-size: 12px; padding: 5px 10px; border-radius: 7px; border: 1px solid #334155; background: #1e293b; color: #e2e8f0; cursor: pointer; }
+  .hbtn:hover { background: #334155; }
+  .clk { display: flex; align-items: center; gap: 6px; background: #1e293b; border: 1px solid #334155; padding: 3px 4px 3px 10px; border-radius: 7px; font-size: 12px; }
+  .clk b { font-variant-numeric: tabular-nums; font-size: 13px; color: #f8fafc; }
+  .clk button { font: inherit; font-size: 11.5px; padding: 3px 8px; border-radius: 5px; border: none; background: var(--sterowanie); color: #fff; font-weight: 600; cursor: pointer; }
+  .clk button:hover { background: var(--sterowanie); filter: brightness(1.1); }
   #conn { font-size: 12px; padding: 4px 10px; border-radius: 12px; background: #7f1d1d; }
   #conn.ok { background: #166534; }
-  main { display: grid; grid-template-columns: 260px 1fr 320px; gap: 12px; padding: 12px; height: calc(100vh - 48px); }
-  section { background: var(--karta); border-radius: 10px; padding: 14px; box-shadow: 0 1px 3px rgba(0,0,0,.08); overflow: auto; }
-  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--szary); margin: 0 0 8px; }
-  h2:not(:first-child) { margin-top: 14px; }
+
+  main { display: grid; grid-template-columns: 265px 1fr 315px; gap: 12px; padding: 12px; height: calc(100vh - 48px); }
+  section { background: var(--karta); border-radius: 10px; padding: 13px; box-shadow: 0 1px 3px rgba(0,0,0,.08); overflow: auto; }
+  h2 { font-size: 11.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--szary); margin: 0 0 7px; }
+  h2:not(:first-child) { margin-top: 13px; }
 
   /* Lewa kolumna */
-  .toggle { display: flex; gap: 5px; margin-bottom: 8px; }
-  .toggle button { flex: 1; text-align: center; padding: 7px 6px; font-size: 13px; }
-  button { font: inherit; font-size: 13px; border: 1px solid var(--linia); background: #fff; border-radius: 7px; padding: 7px 9px; cursor: pointer; text-align: left; transition: background .15s, border-color .15s; }
+  .toggle { display: flex; gap: 5px; margin-bottom: 7px; }
+  .toggle button { flex: 1; text-align: center; padding: 6px 5px; font-size: 12.5px; }
+  button, select { font: inherit; font-size: 12.5px; border: 1px solid var(--linia); background: #fff; border-radius: 7px; padding: 6px 8px; cursor: pointer; text-align: left; }
   button:hover { background: #f8fafc; border-color: #cbd5e1; }
   .toggle button.on { background: #0f172a; color: #fff; border-color: #0f172a; }
-  .sliders { display: grid; gap: 4px; margin-bottom: 10px; padding: 8px; background: #f8fafc; border: 1px solid var(--linia); border-radius: 8px; }
-  .srow { display: grid; grid-template-columns: 78px 1fr 24px; align-items: center; gap: 6px; font-size: 12px; color: #334155; }
+  details { margin-bottom: 8px; border: 1px solid var(--linia); border-radius: 7px; background: #f8fafc; }
+  details summary { padding: 6px 9px; font-size: 12px; color: #334155; cursor: pointer; user-select: none; }
+  .sliders { display: grid; gap: 4px; padding: 4px 8px 8px; }
+  .srow { display: grid; grid-template-columns: 76px 1fr 24px; align-items: center; gap: 6px; font-size: 12px; color: #334155; }
   .srow input[type=range] { width: 100%; accent-color: #0f172a; cursor: pointer; margin: 0; }
   .srow span { text-align: right; font-variant-numeric: tabular-nums; color: var(--szary); font-size: 11px; }
-  #btnPlan { width: 100%; background: var(--sterowanie); color: #fff; border: none; font-weight: 600; text-align: center; padding: 10px; font-size: 14px; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 7px; }
+  .field { display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: var(--szary); }
+  .chk { display: flex; align-items: center; gap: 7px; font-size: 12.5px; margin-bottom: 8px; cursor: pointer; user-select: none; }
+  .chk input { accent-color: #0f172a; width: 15px; height: 15px; cursor: pointer; }
+  #btnPlan { width: 100%; background: var(--sterowanie); color: #fff; border: none; font-weight: 600; text-align: center; padding: 9px; font-size: 13.5px; }
   #btnPlan:hover { filter: brightness(1.07); }
+  .wbox { display: grid; gap: 6px; padding: 8px; background: #f8fafc; border: 1px solid var(--linia); border-radius: 8px; margin-bottom: 8px; }
+  .wbox select { width: 100%; }
+  #btnWeather { width: 100%; background: #0f172a; color: #fff; border: none; text-align: center; font-weight: 600; padding: 7px; }
   .scen { display: grid; gap: 5px; }
-  .scen button { padding: 6px 9px; }
   .scen button.last { border-color: var(--sterowanie); background: var(--sterowanie-bg); }
-  #btnOpenMeteo { width: 100%; margin-top: 8px; border-color: var(--dane); background: var(--dane-bg); color: #1e3a8a; font-weight: 600; text-align: center; }
+  #btnOpenMeteo { width: 100%; margin-top: 7px; border-color: var(--dane); background: var(--dane-bg); color: #1e3a8a; font-weight: 600; text-align: center; }
   #btnReset { width: 100%; margin-top: 6px; text-align: center; color: var(--szary); }
 
-  /* Srodek (Wariant 2): baner -> duza mapa -> os czasu -> siatka kart 3x2 -> metryki */
-  #banner { border-radius: 8px; padding: 10px 14px; font-size: 15px; line-height: 1.35; background: var(--otoczenie-bg); color: var(--szary); margin-bottom: 10px; }
+  /* Srodek: Wariant 2 (domyslny) + Wariant 1 (body.split) */
+  #center { display: flex; flex-direction: column; }
+  #banner { border-radius: 8px; padding: 9px 13px; font-size: 14.5px; line-height: 1.35; background: var(--otoczenie-bg); color: var(--szary); margin-bottom: 9px; }
   #banner.ready { background: var(--decyzje-bg); color: #14532d; }
   #banner.replan { background: #fef9c3; color: #713f12; border-left: 4px solid #eab308; }
   #banner.info { background: var(--otoczenie-bg); color: #334155; border-left: 4px solid #94a3b8; }
   #banner small { display: inline-block; font-size: 11px; opacity: .75; margin-right: 8px; text-transform: uppercase; letter-spacing: .05em; font-weight: 600; }
 
-  .maphead { display: flex; justify-content: space-between; align-items: baseline; }
-  #routeInfo { font-size: 12px; color: var(--szary); }
-  #map { height: 42vh; min-height: 310px; max-height: 440px; border-radius: 9px; border: 1px solid var(--linia); margin: 4px 0 10px; background: #e2e8f0; z-index: 1; }
+  #bodyGrid { display: flex; flex-direction: column; gap: 8px; }
+  body.split #bodyGrid { display: grid; grid-template-columns: 56% 1fr; gap: 12px; align-items: stretch; flex: 1; min-height: 0; }
+  body.split #mapWrap { display: flex; flex-direction: column; min-height: 0; }
+  body.split #map { flex: 1; height: auto; min-height: 420px; max-height: none; margin-bottom: 0; }
+  body.split #planWrap { overflow: auto; padding-right: 2px; }
+  body.split #plan { grid-template-columns: 1fr; }
+
+  .maphead, .dayhead { display: flex; justify-content: space-between; align-items: baseline; }
+  #routeInfo, #profileLabel { font-size: 12px; color: var(--szary); }
+  #map { height: 40vh; min-height: 290px; max-height: 420px; border-radius: 9px; border: 1px solid var(--linia); margin: 4px 0 4px; background: #e2e8f0; z-index: 1; }
   #map.offline { height: auto; min-height: 0; padding: 12px; text-align: center; font-size: 13px; color: var(--szary); }
   .pin { width: 26px; height: 26px; border-radius: 50%; color: #fff; font: 700 12px/22px "Segoe UI", sans-serif; text-align: center; border: 2px solid #fff; box-shadow: 0 2px 5px rgba(0,0,0,.35); }
   .pin.in { background: var(--dane); }
   .pin.out { background: #f59e0b; }
+  .pin.rest { background: #9333ea; }
   .pin.new { box-shadow: 0 0 0 3px #16a34a, 0 2px 6px rgba(0,0,0,.35); }
   .pin.rem { background: #dc2626; font-size: 11px; opacity: .85; }
-  .pin.cat { width: 12px; height: 12px; background: #64748b; border: 2px solid #fff; opacity: .75; }
+  .pin.cat { width: 11px; height: 11px; background: #64748b; border: 2px solid #fff; opacity: .7; }
   .pop-btns { display: flex; gap: 6px; margin-top: 8px; }
   .pop-btns button { font-size: 12px; padding: 5px 8px; border-radius: 6px; }
   .pop-btns .b-cr { border-color: #f59e0b; background: #fef3c7; }
   .pop-btns .b-cl { border-color: #ef4444; background: #fee2e2; }
 
-  .dayhead { display: flex; justify-content: space-between; align-items: baseline; }
-  #profileLabel { font-size: 12px; color: var(--szary); }
-  #axis { position: relative; height: 34px; background: #f8fafc; border: 1px solid var(--linia); border-radius: 7px; margin: 4px 0 3px; overflow: hidden; }
+  #axis { position: relative; height: 32px; background: #f8fafc; border: 1px solid var(--linia); border-radius: 7px; margin: 4px 0 2px; overflow: hidden; }
   #axis .seg { position: absolute; top: 4px; bottom: 4px; border-radius: 4px; font-size: 11px; color: #fff; padding: 2px 5px; overflow: hidden; white-space: nowrap; }
   #axis .seg.in { background: var(--dane); }
   #axis .seg.out { background: #f59e0b; }
+  #axis .seg.rest { background: #9333ea; }
   #axis .bad { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(45deg, rgba(100,116,139,.18) 0 6px, transparent 6px 12px); border-left: 2px dashed #64748b; }
-  .ticks { display: flex; justify-content: space-between; font-size: 11px; color: var(--szary); margin-bottom: 10px; }
+  #axis .now { position: absolute; top: 0; bottom: 0; width: 2px; background: #dc2626; z-index: 4; }
+  .ticks { display: flex; justify-content: space-between; font-size: 11px; color: var(--szary); margin-bottom: 8px; }
 
-  /* Siatka kart planu 3 kolumny */
   #plan { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   @media (max-width: 1320px) { #plan { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  .item { padding: 10px 11px; border: 1px solid var(--linia); border-radius: 9px; background: #fff; display: flex; flex-direction: column; gap: 4px; }
+  .item { padding: 9px 10px; border: 1px solid var(--linia); border-radius: 9px; background: #fff; display: flex; flex-direction: column; gap: 3px; }
   .item .top { display: flex; justify-content: space-between; align-items: center; gap: 4px; }
-  .item .time { font-variant-numeric: tabular-nums; font-weight: 700; font-size: 13px; color: #0f172a; }
-  .item .name { font-size: 14px; font-weight: 600; line-height: 1.25; }
+  .item .time { font-variant-numeric: tabular-nums; font-weight: 700; font-size: 12.5px; color: #0f172a; }
+  .item .name { font-size: 13.5px; font-weight: 600; line-height: 1.25; }
   .item .meta { font-size: 11.5px; color: var(--szary); }
-  .item .why { font-size: 11px; color: #334155; background: #f8fafc; border-radius: 5px; padding: 3px 6px; font-family: Consolas, monospace; margin-top: auto; }
+  .item .why { font-size: 10.5px; color: #334155; background: #f8fafc; border-radius: 5px; padding: 3px 6px; font-family: Consolas, monospace; margin-top: auto; }
   .badge { font-size: 10px; font-weight: 600; padding: 2px 6px; border-radius: 8px; text-transform: uppercase; letter-spacing: .03em; }
   .b-new { background: var(--decyzje-bg); color: #166534; }
   .b-keep { background: var(--otoczenie-bg); color: var(--szary); }
   .b-moved { background: var(--dane-bg); color: #1e40af; }
   .b-removed { background: #fee2e2; color: #991b1b; }
+  .b-past { background: #e2e8f0; color: #475569; }
   .item.new { border-color: #86efac; background: #f0fdf4; }
+  .item.past { opacity: .65; background: #f8fafc; }
   .item.removed { opacity: .55; text-decoration: line-through; border-style: dashed; }
-  #empty { grid-column: 1 / -1; color: var(--szary); padding: 22px; text-align: center; border: 2px dashed var(--linia); border-radius: 9px; font-size: 13px; }
+  #empty { grid-column: 1 / -1; color: var(--szary); padding: 20px; text-align: center; border: 2px dashed var(--linia); border-radius: 9px; font-size: 13px; }
 
-  #metrics { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 10px; }
-  .metric { background: #f8fafc; border: 1px solid var(--linia); border-radius: 8px; padding: 7px 9px; }
-  .metric b { display: block; font-size: 17px; }
+  #metrics { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 8px; }
+  .metric { background: #f8fafc; border: 1px solid var(--linia); border-radius: 8px; padding: 6px 8px; }
+  .metric b { display: block; font-size: 16px; }
   .metric span { font-size: 11px; color: var(--szary); }
 
   /* Prawa kolumna */
@@ -124,7 +150,11 @@
 <body>
 <header>
   <h1>SmartTour <span>Gdańsk</span></h1>
-  <div id="conn">łączenie...</div>
+  <div class="hbar">
+    <div class="clk"><span>Teraz:</span><b id="clkVal">10:00</b><button id="btnTick">+1h</button></div>
+    <button class="hbtn" id="btnLayout">Układ: Góra / Dół</button>
+    <div id="conn">łączenie...</div>
+  </div>
 </header>
 <main>
   <!-- LEWA KOLUMNA -->
@@ -134,15 +164,42 @@
       <button data-profile="rodzina" class="on">Rodzina</button>
       <button data-profile="para">Para</button>
     </div>
-    <div class="sliders" id="sliders"></div>
+    <details>
+      <summary>Dostosuj wagi</summary>
+      <div class="sliders" id="sliders"></div>
+    </details>
 
-    <h2>Transport</h2>
+    <h2>Plan</h2>
     <div class="toggle">
       <button data-transport="walk" class="on">Pieszo</button>
       <button data-transport="bike">Rower</button>
       <button data-transport="car">Auto</button>
     </div>
+    <div class="row2">
+      <label class="field">Od<select id="dayFrom"></select></label>
+      <label class="field">Do<select id="dayTo"></select></label>
+    </div>
+    <label class="chk"><input type="checkbox" id="chkLunch" checked> 🍽️ Obiad w planie (12:00-16:00)</label>
     <button id="btnPlan">Zaplanuj dzień</button>
+
+    <h2>Pogoda</h2>
+    <div class="wbox">
+      <select id="wType">
+        <option value="rain_probability:35">🌧️ Mżawka (35%)</option>
+        <option value="rain_probability:70" selected>🌧️ Deszcz (70%)</option>
+        <option value="rain_probability:95">⛈️ Ulewa (95%)</option>
+        <option value="temperature:27">🏖️ Plażowo (27°C)</option>
+        <option value="temperature:31">🔥 Upał (31°C)</option>
+        <option value="temperature:36">🌋 Skwar (36°C)</option>
+        <option value="pm10:140">🏭 Smog (PM10 140)</option>
+        <option value="wind:65">💨 Silny wiatr (65 km/h)</option>
+      </select>
+      <div class="row2" style="margin:0">
+        <label class="field">Od<select id="wFrom"></select></label>
+        <label class="field">Do<select id="wTo"></select></label>
+      </div>
+      <button id="btnWeather">Zastosuj pogodę</button>
+    </div>
 
     <h2>Zdarzenia</h2>
     <div class="scen" id="scen"></div>
@@ -150,15 +207,22 @@
     <button id="btnReset">Reset</button>
   </section>
 
-  <!-- SRODEK (Wariant 2) -->
-  <section>
-    <div id="banner"><small>Status</small>Wybierz profil i transport, aby ułożyć plan dnia.</div>
-    <div class="maphead"><h2>Mapa</h2><div id="routeInfo"></div></div>
-    <div id="map"></div>
-    <div class="dayhead"><h2>Plan dnia</h2><div id="profileLabel"></div></div>
+  <!-- SRODEK -->
+  <section id="center">
+    <div id="banner"><small>Status</small>Wybierz opcje i zaplanuj dzień.</div>
+    <div class="dayhead"><h2>Oś czasu</h2><div id="profileLabel"></div></div>
     <div id="axis"></div>
-    <div class="ticks"><span>10:00</span><span>12:00</span><span>14:00</span><span>16:00</span><span>18:00</span></div>
-    <div id="plan"><div id="empty">Brak planu</div></div>
+    <div class="ticks" id="ticks"></div>
+
+    <div id="bodyGrid">
+      <div id="mapWrap">
+        <div class="maphead"><h2>Mapa</h2><div id="routeInfo"></div></div>
+        <div id="map"></div>
+      </div>
+      <div id="planWrap">
+        <div id="plan"><div id="empty">Brak planu</div></div>
+      </div>
+    </div>
     <div id="metrics"></div>
   </section>
 
@@ -185,30 +249,27 @@ const CATS = [
   ['plaza', 'Plaża'], ['gastronomia', 'Gastronomia'], ['rozrywka', 'Rozrywka']
 ];
 const SCENARIOS = [
-  ['deszcz', '🌧️ Deszcz od 12:00'],
-  ['upal', '🔥 Upał 12:00-16:00'],
-  ['smog', '🏭 Smog od 12:00'],
-  ['wiatr', '💨 Silny wiatr od 12:00'],
-  ['plaza', '🏖️ Pogoda plażowa od 13:00'],
   ['tlok', '👥 Tłok w Hali Targowej'],
   ['zamkniecie', '🚧 Zamknięty Żuraw'],
   ['festiwal', '🎵 Festiwal 14:00-18:00'],
-  ['impreza', '🏟️ Impreza w Śródmieściu (1 km)']
+  ['impreza', '🏟️ Impreza na Długim Targu (350 m)']
 ];
 const NAMES = { user: 'Użytkownik', simulator: 'Symulator', coordinator: 'Koordynator', monitor: 'Monitor', profile: 'Profil',
   weather: 'Pogoda', attractions: 'Atrakcje', crowd: 'Tłum', recommend: 'Rekomendacje', planner: 'Planowanie' };
 const SRC_TO = { weather: 'weather', crowd: 'crowd', closures: 'attractions', events: 'attractions' };
 const TYPES = { historia: 'historia', sztuka: 'sztuka', natura: 'natura', plaza: 'plaża', gastronomia: 'gastronomia', rozrywka: 'rozrywka' };
-const ALERTS = { rain: 'deszcz', heat: 'upał', smog: 'smog', wind: 'wiatr', beach: 'pogoda plażowa', crowd: 'tłok', closed: 'zamknięcie', event: 'wydarzenie' };
+const ALERTS = { rain: 'deszcz', heat: 'upał', smog: 'smog', wind: 'wiatr', beach: 'pogoda plażowa', crowd: 'tłok', crowd_zone: 'strefa tłoku', closed: 'zamknięcie', event: 'wydarzenie' };
 const TR_LABEL = { walk: 'pieszo', bike: 'rower', car: 'auto' };
 const OSRM_PROF = { walk: 'foot', bike: 'bike', car: 'driving' };
-const DAY_FROM = 10 * 60, DAY_TO = 18 * 60;
 const $ = id => document.getElementById(id);
 const toMin = s => Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5));
+const pad2 = n => String(n).padStart(2, '0');
 
 let profile = 'rodzina';
 let weights = Object.assign({}, PRESETS.rodzina);
 let transport = 'walk';
+let nowH = 10;
+let dayFromMin = 10 * 60, dayToMin = 18 * 60;
 let plan = null, prevPlan = null;
 let replanSeen = false;
 let badWindows = [];
@@ -217,6 +278,17 @@ let count = 0;
 let alertTimer = null;
 let ws;
 let map = null, mapLayer = null, routeReq = 0;
+
+// ---------- Selecty godzin ----------
+function fillHours(sel, minH, maxH, def) {
+  let h = '';
+  for (let i = minH; i <= maxH; i++) h += '<option value="' + i + '"' + (i === def ? ' selected' : '') + '>' + pad2(i) + ':00</option>';
+  sel.innerHTML = h;
+}
+fillHours($('dayFrom'), 8, 16, 10);
+fillHours($('dayTo'), 13, 22, 18);
+fillHours($('wFrom'), 8, 22, 12);
+fillHours($('wTo'), 9, 23, 18);
 
 // ---------- Suwaki profilu ----------
 function renderSliders() {
@@ -234,7 +306,28 @@ function renderSliders() {
   });
 }
 
-// ---------- Mapa (Leaflet + OSRM z fallbackiem) ----------
+// ---------- Toggle layoutu (Wariant 2 <-> Wariant 1) ----------
+$('btnLayout').onclick = () => {
+  const split = document.body.classList.toggle('split');
+  $('btnLayout').textContent = split ? 'Układ: Obok siebie' : 'Układ: Góra / Dół';
+  setTimeout(() => { if (map) map.invalidateSize(); }, 80);
+};
+
+// ---------- Zegar reczny (+1h) ----------
+function setClock(h) {
+  nowH = h;
+  $('clkVal').textContent = pad2(nowH) + ':00';
+  renderAxis();
+  if (plan) renderPlanCards(false);
+}
+$('btnTick').onclick = () => {
+  const maxH = Math.floor(dayToMin / 60);
+  if (nowH >= maxH) return;
+  setClock(nowH + 1);
+  send({ cmd: 'clock', now: pad2(nowH) + ':00' });
+};
+
+// ---------- Mapa (Leaflet + OSRM po moveend) ----------
 function initMap() {
   if (typeof L === 'undefined') {
     $('map').className = 'offline';
@@ -248,7 +341,7 @@ function initMap() {
   mapLayer = L.layerGroup().addTo(map);
 }
 function pinIcon(cls, txt) {
-  const sz = cls === 'cat' ? [12, 12] : [26, 26];
+  const sz = cls === 'cat' ? [11, 11] : [26, 26];
   return L.divIcon({ className: '', html: '<div class="pin ' + cls + '">' + txt + '</div>', iconSize: sz, iconAnchor: [sz[0] / 2, sz[1] / 2] });
 }
 function popupHtml(a, sub) {
@@ -263,8 +356,8 @@ window.mapAction = function(cmd, id) {
   markScenario(null);
   send({ cmd: cmd, id: id });
 };
-async function drawRoute(pts, mode) {
-  const myReq = ++routeReq;
+async function drawRoute(pts, mode, expectedReq) {
+  if (expectedReq !== routeReq) return;
   if (pts.length < 2) { $('routeInfo').textContent = ''; return; }
   const prof = OSRM_PROF[mode] || 'foot';
   const coords = pts.map(p => p.lon + ',' + p.lat).join(';');
@@ -276,13 +369,13 @@ async function drawRoute(pts, mode) {
     clearTimeout(t);
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const j = await r.json();
-    if (myReq !== routeReq || !j.routes || !j.routes[0]) return;
+    if (expectedReq !== routeReq || !j.routes || !j.routes[0]) return;
     const rt = j.routes[0];
     const latlngs = rt.geometry.coordinates.map(c => [c[1], c[0]]);
     L.polyline(latlngs, { color: '#2563eb', weight: 4, opacity: 0.82 }).addTo(mapLayer);
     $('routeInfo').textContent = 'OSRM (' + (TR_LABEL[mode] || mode) + '): ' + (rt.distance / 1000).toFixed(1) + ' km';
   } catch (e) {
-    if (myReq !== routeReq) return;
+    if (expectedReq !== routeReq) return;
     L.polyline(pts.map(p => [p.lat, p.lon]), { color: '#64748b', weight: 3, dashArray: '6 6', opacity: 0.8 }).addTo(mapLayer);
     $('routeInfo').textContent = 'odcinki proste';
   }
@@ -290,6 +383,7 @@ async function drawRoute(pts, mode) {
 function renderMap(diff) {
   if (!map || !mapLayer) return;
   mapLayer.clearLayers();
+  const myReq = ++routeReq;
   $('routeInfo').textContent = '';
   if (!plan) { map.setView([54.355, 18.653], 13); return; }
   const inPlan = new Set(plan.items.map(x => x.id));
@@ -298,7 +392,7 @@ function renderMap(diff) {
     L.circle([z.lat, z.lon], {
       radius: z.crowd_radius_km * 1000, color: '#dc2626', weight: 2,
       fillColor: '#ef4444', fillOpacity: 0.16, dashArray: '6 4'
-    }).bindPopup('<b>' + esc(z.name) + '</b><br>Promień ' + z.crowd_radius_km + ' km (+' + Math.round(z.crowd_boost * 100) + '% tłoku)').addTo(mapLayer);
+    }).bindPopup('<b>' + esc(z.name) + '</b><br>Promień ' + Math.round(z.crowd_radius_km * 1000) + ' m (+' + Math.round(z.crowd_boost * 100) + '% tłoku)').addTo(mapLayer);
   });
   (plan.catalog || []).filter(a => !inPlan.has(a.id) && a.lat && a.lon).forEach(a => {
     L.marker([a.lat, a.lon], { icon: pinIcon('cat', '') }).bindPopup(popupHtml(a, 'poza planem')).addTo(mapLayer);
@@ -312,13 +406,23 @@ function renderMap(diff) {
   const pts = plan.items.filter(x => x.lat && x.lon);
   pts.forEach((x, i) => {
     const isNew = diff && prevPlan && !prevPlan.items.some(o => o.id === x.id);
-    const cls = (x.indoor ? 'in' : 'out') + (isNew ? ' new' : '');
-    L.marker([x.lat, x.lon], { icon: pinIcon(cls, String(i + 1)), zIndexOffset: 500 })
+    const baseCls = x.subtype === 'restaurant' ? 'rest' : (x.indoor ? 'in' : 'out');
+    L.marker([x.lat, x.lon], { icon: pinIcon(baseCls + (isNew ? ' new' : ''), String(i + 1)), zIndexOffset: 500 })
       .bindPopup(popupHtml(x, x.start + '-' + x.end)).addTo(mapLayer);
     bounds.push([x.lat, x.lon]);
   });
-  if (bounds.length) map.fitBounds(bounds, { padding: [30, 30], maxZoom: 15 });
-  drawRoute(pts, plan.transport || transport);
+
+  // Trasa rysowana dopiero po zakonczeniu zoomowania (moveend) + bezpieczny timer gdy widok sie nie zmienil
+  const mode = plan.transport || transport;
+  let started = false;
+  const go = () => { if (started) return; started = true; drawRoute(pts, mode, myReq); };
+  if (bounds.length) {
+    map.once('moveend', go);
+    map.fitBounds(bounds, { padding: [30, 30], maxZoom: 15, animate: true });
+    setTimeout(go, 450);
+  } else {
+    go();
+  }
 }
 
 // ---------- WebSocket ----------
@@ -330,7 +434,7 @@ function connect() {
 }
 function send(cmd) {
   if (!ws || ws.readyState !== 1) return alert('Brak połączenia z Node-RED');
-  count = 0; $('cnt').textContent = '0';
+  if (cmd.cmd !== 'clock') { count = 0; $('cnt').textContent = '0'; }
   ws.send(JSON.stringify(cmd));
 }
 
@@ -346,8 +450,24 @@ document.querySelectorAll('[data-transport]').forEach(b => b.onclick = () => {
   document.querySelectorAll('[data-transport]').forEach(x => x.classList.toggle('on', x === b));
 });
 $('btnPlan').onclick = () => {
+  let fh = Number($('dayFrom').value), th = Number($('dayTo').value);
+  if (th <= fh) { th = Math.min(22, fh + 4); $('dayTo').value = String(th); }
+  dayFromMin = fh * 60; dayToMin = th * 60;
+  setClock(fh);
   markScenario(null);
-  send({ cmd: 'plan', profile: profile, weights: weights, transport: transport });
+  send({
+    cmd: 'plan', profile: profile, weights: weights, transport: transport,
+    from: pad2(fh) + ':00', to: pad2(th) + ':00',
+    want_lunch: $('chkLunch').checked, now: pad2(fh) + ':00'
+  });
+};
+$('btnWeather').onclick = () => {
+  const [field, val] = $('wType').value.split(':');
+  let fh = Number($('wFrom').value), th = Number($('wTo').value);
+  if (th <= fh) th = Math.min(24, fh + 2);
+  markScenario(null);
+  badWindows = [];
+  send({ cmd: 'weather', field: field, value: Number(val), fromH: fh, toH: th });
 };
 $('btnOpenMeteo').onclick = () => {
   markScenario(null); badWindows = [];
@@ -356,6 +476,7 @@ $('btnOpenMeteo').onclick = () => {
 };
 $('btnReset').onclick = () => {
   markScenario(null); badWindows = []; crowdZones = []; plan = null; prevPlan = null; replanSeen = false;
+  setClock(Number($('dayFrom').value));
   renderPlan(); setBanner('', 'Status', 'Zresetowano zdarzenia.');
   send({ cmd: 'sim', scenario: 'reset' });
 };
@@ -385,7 +506,11 @@ function onMqtt(m) {
     renderMap(replanSeen && prevPlan);
   }
   if (type === 'replan') { replanSeen = true; clearTimeout(alertTimer); }
-  if (m.topic.endsWith('/plan')) { prevPlan = plan; plan = d.payload; renderPlan(); }
+  if (m.topic.endsWith('/plan')) {
+    prevPlan = plan; plan = d.payload;
+    if (plan.from && plan.to) { dayFromMin = toMin(plan.from); dayToMin = toMin(plan.to); }
+    renderPlan();
+  }
   if (m.topic.endsWith('/notify')) {
     setBanner(replanSeen ? 'replan' : 'ready', replanSeen ? 'Przeplanowanie' : 'Plan', d.payload.text);
     replanSeen = false;
@@ -407,6 +532,7 @@ function details(m, d, isSrc) {
   if (d.type === 'replan') return (ALERTS[p.reason] || p.reason) + ', od ' + p.from;
   if (d.type === 'plan') return (p.items || []).length + ' pkt';
   if (d.type === 'request' && d.to === 'coordinator') return p.profile + ' / ' + (TR_LABEL[p.transport] || p.transport);
+  if (d.type === 'clock') return 'teraz: ' + p.now;
   return '';
 }
 function onAlert(a) {
@@ -434,37 +560,51 @@ function addLog(from, to, type, cid, det, cls) {
   setTimeout(() => row.classList.remove('fresh'), 1500);
   while ($('log').children.length > 60) $('log').lastChild.remove();
 }
-function pct(min) { return Math.max(0, Math.min(100, (min - DAY_FROM) / (DAY_TO - DAY_FROM) * 100)); }
+function pct(min) { return Math.max(0, Math.min(100, (min - dayFromMin) / (dayToMin - dayFromMin) * 100)); }
 function renderAxis() {
   let h = '';
   badWindows.forEach(w => { h += '<div class="bad" title="' + ALERTS[w.alert] + '" style="left:' + pct(toMin(w.from)) + '%;width:' + (pct(toMin(w.to)) - pct(toMin(w.from))) + '%"></div>'; });
   (plan ? plan.items : []).forEach(x => {
-    h += '<div class="seg ' + (x.indoor ? 'in' : 'out') + '" title="' + esc(x.name) + '" style="left:' + pct(toMin(x.start)) + '%;width:' +
+    const cls = x.subtype === 'restaurant' ? 'rest' : (x.indoor ? 'in' : 'out');
+    h += '<div class="seg ' + cls + '" title="' + esc(x.name) + '" style="left:' + pct(toMin(x.start)) + '%;width:' +
       (pct(toMin(x.end)) - pct(toMin(x.start))) + '%">' + esc(x.name) + '</div>';
   });
+  h += '<div class="now" title="Teraz: ' + pad2(nowH) + ':00" style="left:' + pct(nowH * 60) + '%"></div>';
   $('axis').innerHTML = h;
+  const fH = Math.floor(dayFromMin / 60), tH = Math.floor(dayToMin / 60);
+  const step = Math.max(1, Math.round((tH - fH) / 4));
+  let th = '';
+  for (let hr = fH; hr <= tH; hr += step) th += '<span>' + pad2(hr) + ':00</span>';
+  if ((tH - fH) % step !== 0) th += '<span>' + pad2(tH) + ':00</span>';
+  $('ticks').innerHTML = th;
 }
 function renderPlan() {
   renderAxis();
   const diff = replanSeen && prevPlan;
   renderMap(diff);
-  if (!plan) { $('plan').innerHTML = '<div id="empty">Brak planu</div>'; $('metrics').innerHTML = ''; $('profileLabel').textContent = ''; return; }
-  $('profileLabel').textContent = plan.profile + ' · ' + (TR_LABEL[plan.transport] || plan.transport || 'auto');
+  renderPlanCards(diff);
+  renderMetrics();
+}
+function renderPlanCards(diff) {
+  if (!plan) { $('plan').innerHTML = '<div id="empty">Brak planu</div>'; $('profileLabel').textContent = ''; return; }
+  $('profileLabel').textContent = plan.profile + ' · ' + (TR_LABEL[plan.transport] || plan.transport || 'auto') + (plan.want_lunch === false ? ' · bez obiadu' : ' · z obiadem');
   let h = '';
   plan.items.forEach((x, idx) => {
     let badge = '', cls = '';
+    const isPast = toMin(x.end) <= nowH * 60;
     if (diff) {
       const old = prevPlan.items.find(o => o.id === x.id);
       if (!old) { badge = '<span class="badge b-new">nowe</span>'; cls = 'new'; }
       else if (old.start === x.start) badge = '<span class="badge b-keep">zostaje</span>';
       else badge = '<span class="badge b-moved">z ' + old.start + '</span>';
+    } else if (isPast) {
+      badge = '<span class="badge b-past">odbyte</span>'; cls = 'past';
     }
     h += item(x, cls, badge, idx + 1);
   });
   if (diff) prevPlan.items.filter(o => !plan.items.some(x => x.id === o.id))
     .forEach(o => { h += item(o, 'removed', '<span class="badge b-removed">usunięte</span>', '✕'); });
   $('plan').innerHTML = h;
-  renderMetrics();
 }
 function item(x, cls, badge, nr) {
   let whyHtml = '';
@@ -475,20 +615,22 @@ function item(x, cls, badge, nr) {
       : w.score.toFixed(2) + ' (p ' + w.pref.toFixed(1) + ' · pog ' + w.weather.toFixed(2) + ' · t ' + w.crowd.toFixed(2) + ')';
     whyHtml = '<div class="why">' + f + (w.walk > 0 ? ' · ' + w.walk + ' min' : '') + '</div>';
   }
+  const tag = x.subtype === 'restaurant' ? '🍽️ obiad' : (x.subtype === 'snack' ? '☕ bar/przekąska' : (x.indoor ? '🏛️ pod dachem' : '🌳 plener'));
   return '<div class="item ' + cls + '"><div class="top"><span class="time">' + nr + '. ' + x.start + '-' + x.end + '</span>' + badge + '</div>' +
     '<div class="name">' + esc(x.name) + '</div>' +
-    '<div class="meta">' + (x.indoor ? '🏛️ pod dachem' : '🌳 plener') + ' · ' + (TYPES[x.type] || x.type) + '</div>' +
+    '<div class="meta">' + tag + ' · ' + (TYPES[x.type] || x.type) + '</div>' +
     whyHtml + '</div>';
 }
 function renderMetrics() {
+  if (!plan || !plan.metrics) { $('metrics').innerHTML = ''; return; }
   const m = plan.metrics;
-  if (!m) { $('metrics').innerHTML = ''; return; }
   const box = (v, l) => '<div class="metric"><b>' + v + '</b><span>' + l + '</span></div>';
   $('metrics').innerHTML = box(m.count, 'punktów') + box(m.travel_min + ' min', 'przejść') +
     box(m.indoor + ' / ' + m.outdoor, 'wnętrza / plener') + box(m.free_min + ' min', 'wolnego') + box(m.ms + ' ms', 'czas');
 }
 
 renderSliders();
+renderAxis();
 initMap();
 connect();
 </script>

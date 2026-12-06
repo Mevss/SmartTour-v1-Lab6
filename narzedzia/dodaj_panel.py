@@ -13,22 +13,38 @@ HTML = Path(__file__).with_name("panel.html").read_text(encoding="utf-8")
 flows = json.loads(SRC.read_text(encoding="utf-8"))
 by_id = {n["id"]: n for n in flows}
 
-# ---------- 1. Uzytkownik + Profil + Koordynator: transport (walk/bike/car) + custom weights + metryki ----------
+# ---------- 1. Uzytkownik + Profil + Pogoda + Koordynator: transport, custom weights, godziny, obiad, zegar ----------
 user_fn = next(n for n in flows if n.get("name") == "prośba o plan")
-user_fn["func"] = """// Prosba o plan dnia: string ('rodzina'/'para' z inject) albo obiekt { profile, weights, transport } z panelu.
+user_fn["func"] = """// Prosba o plan dnia: string ('rodzina'/'para' z inject) albo obiekt { profile, weights, transport, from, to, want_lunch, now }.
 const src = typeof msg.payload === 'string' ? { profile: msg.payload } : (msg.payload || {});
+if (src.cmd === 'clock' && src.now) {
+    msg.topic = 'smarttour/user/u1/clock';
+    msg.payload = { from: 'user', to: 'coordinator', type: 'clock', payload: { now: src.now } };
+    return msg;
+}
 msg.topic = 'smarttour/user/u1/request';
 msg.payload = {
     from: 'user', to: 'coordinator', type: 'request',
     payload: {
-        from: '10:00', to: '18:00',
+        from: src.from || '10:00',
+        to: src.to || '18:00',
         profile: src.profile || 'rodzina',
         weights: src.weights || null,
-        transport: ['walk', 'bike', 'car'].includes(src.transport) ? src.transport : 'car'
+        transport: ['walk', 'bike', 'car'].includes(src.transport) ? src.transport : 'car',
+        want_lunch: src.want_lunch !== false,
+        now: src.now || src.from || '10:00'
     }
 };
 return msg;
 """
+
+pog_fn = next(n for n in flows if n.get("name") == "agent pogody")
+pog_fn["func"] = pog_fn["func"].replace(
+    "if (f.temperature[h] >= 30 || f.pm10[h] >= 100 || f.wind[h] >= 50) c = Math.min(c, 0.1);",
+    "if (f.temperature[h] >= 35) c = Math.min(c, 0.05);\n"
+    "        else if (f.temperature[h] >= 30) c = Math.min(c, 0.25);\n"
+    "        if (f.pm10[h] >= 100 || f.wind[h] >= 50) c = Math.min(c, 0.1);"
+)
 
 prof_fn = next(n for n in flows if n.get("name") == "agent profilu")
 prof_fn["func"] = """// Dane: gotowe profile (rodzina, para) lub wlasne wagi z suwakow (0-1).
@@ -67,20 +83,39 @@ f = f.replace(
     "    const id = 'run-' + nr;\n"
     "    runs[id] = { window: window, fixed: fixed, reason: reason, parts: {} };\n"
     "    ask('profile', { profile: profile }, id);",
-    "function start(window, profile, fixed, reason, weights, transport) {\n"
-    "    const nr = (context.get('nr') || 0) + 1;   // kolejny numer planowania\n"
+    "function start(window, profile, fixed, reason, weights, transport, wantLunch) {\n"
+    "    const nr = (context.get('nr') || 0) + 1;\n"
     "    context.set('nr', nr);\n"
     "    const id = 'run-' + nr;\n"
-    "    runs[id] = { window: window, fixed: fixed, reason: reason, transport: transport || 'car', parts: {}, t0: Date.now() };\n"
+    "    runs[id] = { window: window, fixed: fixed, reason: reason, transport: transport || 'car', want_lunch: wantLunch !== false, parts: {}, t0: Date.now() };\n"
     "    ask('profile', { profile: profile, weights: weights || null }, id);"
 )
 f = f.replace(
-    "start({ from: m.payload.from, to: m.payload.to }, m.payload.profile, [], null);",
-    "start({ from: m.payload.from, to: m.payload.to }, m.payload.profile, [], null, m.payload.weights, m.payload.transport);"
+    "if (msg.topic.endsWith('/request')) {\n"
+    "    // prośba użytkownika: planujemy cały dzień\n"
+    "    context.set('request', m.payload);\n"
+    "    start({ from: m.payload.from, to: m.payload.to }, m.payload.profile, [], null);\n"
+    "}",
+    "if (msg.topic.endsWith('/clock')) {\n"
+    "    context.set('now', m.payload.now);\n"
+    "    node.status({ text: 'zegar: ' + m.payload.now });\n"
+    "    return null;\n"
+    "}\n"
+    "else if (msg.topic.endsWith('/request')) {\n"
+    "    context.set('request', m.payload);\n"
+    "    context.set('now', m.payload.now || m.payload.from);\n"
+    "    start({ from: m.payload.from, to: m.payload.to }, m.payload.profile, [], null, m.payload.weights, m.payload.transport, m.payload.want_lunch);\n"
+    "}"
 )
 f = f.replace(
-    "start({ from: from, to: request.to }, request.profile, fixed, r);",
-    "start({ from: from, to: request.to }, request.profile, fixed, r, request.weights, request.transport);"
+    "        const fixed = old.items.filter(x => toMin(x.end) <= toMin(r.from) && !r.affected.includes(x.id));\n"
+    "        const from = fixed.length ? fixed[fixed.length - 1].end : request.from;\n"
+    "        start({ from: from, to: request.to }, request.profile, fixed, r);",
+    "        const nowMin = toMin(context.get('now') || request.from);\n"
+    "        const cutMin = Math.max(toMin(r.from), nowMin);\n"
+    "        const fixed = old.items.filter(x => toMin(x.end) <= cutMin && (toMin(x.end) <= nowMin || !r.affected.includes(x.id)));\n"
+    "        const from = fixed.length ? fixed[fixed.length - 1].end : (nowMin > toMin(request.from) ? (context.get('now') || request.from) : request.from);\n"
+    "        start({ from: from, to: request.to }, request.profile, fixed, r, request.weights, request.transport, request.want_lunch);"
 )
 f = f.replace(
     "ask('crowd', { attractions: p.attractions.attractions }, id);",
@@ -93,7 +128,7 @@ f = f.replace(
     "        }, id);",
     "ask('planner', {\n"
     "            ranking: p.recommend.ranking, attractions: p.attractions.attractions, travel: p.crowd.travel,\n"
-    "            dist_start: p.crowd.dist_start, transport: run.transport,\n"
+    "            dist_start: p.crowd.dist_start, transport: run.transport, want_lunch: run.want_lunch,\n"
     "            from: run.window.from, to: run.window.to, fixed: run.fixed\n"
     "        }, id);"
 )
@@ -146,7 +181,7 @@ new_plan = """// Metryki planu + wspolrzedne + rozbicie oceny (why) + transport.
             free_min: toMin(req.to) - toMin(req.from) - busy - travel,
             ms: Date.now() - run.t0
         };
-        const plan = { profile: p.profile.profile, transport: run.transport, weights: p.profile.weights, items: items, catalog: catalog, metrics: metrics };"""
+        const plan = { profile: p.profile.profile, transport: run.transport, from: req.from, to: req.to, want_lunch: run.want_lunch, weights: p.profile.weights, items: items, catalog: catalog, metrics: metrics };"""
 assert old_plan in f, "Kod Koordynatora sie zmienil, popraw dodaj_panel.py"
 koord["func"] = f.replace(old_plan, new_plan)
 
@@ -156,9 +191,18 @@ sf = sim["func"]
 old_sim_end = "node.status({ text: 'ostatnio: ' + msg.payload });"
 new_sim_end = """if (msg.payload === 'impreza') {
     send('events', [{
-        id: 'impreza_centrum', name: 'Impreza masowa w Śródmieściu', crowd_only: true,
-        crowd_radius_km: 1.0, crowd_boost: 0.65, lat: 54.3510, lon: 18.6540
+        id: 'impreza_centrum', name: 'Impreza na Długim Targu', crowd_only: true,
+        crowd_radius_km: 0.35, crowd_boost: 0.65, lat: 54.3488, lon: 18.6535
     }]);
+} else if (typeof msg.payload === 'string' && msg.payload.startsWith('weather:')) {
+    // format: weather:<field>:<val>:<fromH>:<toH>
+    const parts = msg.payload.split(':');
+    const fld = parts[1], val = Number(parts[2]), fh = Number(parts[3]), th = Number(parts[4]);
+    const normals = { rain_probability: 5, temperature: 20, pm10: 30, wind: 10 };
+    if (normals[fld] !== undefined && Number.isFinite(val)) {
+        weather[fld] = hours(normals[fld], val, fh, th);
+        send('weather', weather, true);
+    }
 } else if (typeof msg.payload === 'string' && msg.payload.startsWith('crowd:')) {
     send('crowd', [{ id: msg.payload.slice(6), level: 0.95 }]);
 } else if (typeof msg.payload === 'string' && msg.payload.startsWith('close:')) {
@@ -186,7 +230,23 @@ new_atr_end = """    { id: 'muzeum_narodowe', name: 'Muzeum Narodowe', type: 'sz
     { id: 'filharmonia_olowianka', name: 'Filharmonia Bałtycka', type: 'rozrywka', indoor: true, open: '10:00', close: '20:00', visit_min: 75, lat: 54.3524, lon: 18.6593 },
     { id: 'park_motlawa', name: 'Bastion Żubr (Park nad Motławą)', type: 'natura', indoor: false, open: '06:00', close: '22:00', visit_min: 45, lat: 54.3422, lon: 18.6550 },
     { id: 'ratusz_glowny', name: 'Ratusz Głównego Miasta', type: 'historia', indoor: true, open: '10:00', close: '18:00', visit_min: 60, lat: 54.3488, lon: 18.6528 },
-    { id: 'kosciol_katarzyny', name: 'Kościół św. Katarzyny', type: 'historia', indoor: true, open: '09:00', close: '17:30', visit_min: 45, lat: 54.3540, lon: 18.6508 }
+    { id: 'kosciol_katarzyny', name: 'Kościół św. Katarzyny', type: 'historia', indoor: true, open: '09:00', close: '17:30', visit_min: 45, lat: 54.3540, lon: 18.6508 },
+    { id: 'rest_gdanska', name: 'Restauracja Gdańska', type: 'gastronomia', subtype: 'restaurant', indoor: true, open: '12:00', close: '22:00', visit_min: 75, lat: 54.3490, lon: 18.6512 },
+    { id: 'gdanski_bowke', name: 'Gdański Bowke', type: 'gastronomia', subtype: 'restaurant', indoor: true, open: '12:00', close: '22:00', visit_min: 75, lat: 54.3507, lon: 18.6570 },
+    { id: 'goldwasser', name: 'Restauracja Goldwasser', type: 'gastronomia', subtype: 'restaurant', indoor: true, open: '12:00', close: '22:00', visit_min: 75, lat: 54.3495, lon: 18.6573 },
+    { id: 'piwna_47', name: 'Piwna 47', type: 'gastronomia', subtype: 'restaurant', indoor: true, open: '12:00', close: '22:00', visit_min: 70, lat: 54.3498, lon: 18.6505 },
+    { id: 'mercato', name: 'Restauracja Mercato', type: 'gastronomia', subtype: 'restaurant', indoor: true, open: '12:00', close: '22:00', visit_min: 75, lat: 54.3526, lon: 18.6578 },
+    { id: 'rest_oliwa', name: 'Tu Można Marzyć (Oliwa)', type: 'gastronomia', subtype: 'restaurant', indoor: true, open: '12:00', close: '21:00', visit_min: 70, lat: 54.4095, lon: 18.5625 },
+    { id: 'slony_spichlerz', name: 'Słony Spichlerz (Food Hall)', type: 'gastronomia', subtype: 'snack', indoor: true, open: '11:00', close: '22:00', visit_min: 45, lat: 54.3485, lon: 18.6565 },
+    { id: 'bar_pod_ryba', name: 'Bar Pod Rybą', type: 'gastronomia', subtype: 'snack', indoor: true, open: '11:00', close: '20:00', visit_min: 40, lat: 54.3496, lon: 18.6518 },
+    { id: 'drukarnia_kawa', name: 'Drukarnia Kawiarnia', type: 'gastronomia', subtype: 'snack', indoor: true, open: '09:00', close: '20:00', visit_min: 35, lat: 54.3494, lon: 18.6545 },
+    { id: 'flisak_76', name: 'Flisak 76 (Koktajlbar)', type: 'gastronomia', subtype: 'snack', indoor: true, open: '15:00', close: '23:00', visit_min: 45, lat: 54.3492, lon: 18.6558 },
+    { id: 'montownia_food', name: 'Montownia Food Hall', type: 'gastronomia', subtype: 'snack', indoor: true, open: '11:00', close: '22:00', visit_min: 45, lat: 54.3618, lon: 18.6530 },
+    { id: 'dom_uphagena', name: 'Dom Uphagena', type: 'historia', indoor: true, open: '10:00', close: '18:00', visit_min: 50, lat: 54.3484, lon: 18.6498 },
+    { id: 'muzeum_morskie', name: 'Narodowe Muzeum Morskie', type: 'historia', indoor: true, open: '10:00', close: '18:00', visit_min: 75, lat: 54.3512, lon: 18.6589 },
+    { id: 'park_reagana', name: 'Park im. Ronalda Reagana', type: 'natura', indoor: false, open: '00:00', close: '23:59', visit_min: 60, lat: 54.4105, lon: 18.6100 },
+    { id: 'molo_brzezno', name: 'Molo w Brzeźnie', type: 'plaza', indoor: false, open: '00:00', close: '23:59', visit_min: 45, lat: 54.4148, lon: 18.6258 },
+    { id: 'papugarnia', name: 'Papugarnia Gdańsk', type: 'rozrywka', indoor: true, open: '10:00', close: '19:00', visit_min: 50, lat: 54.3712, lon: 18.6120 }
 ];"""
 assert old_atr_end in af, "Kod agenta atrakcji sie zmienil, popraw dodaj_panel.py"
 af = af.replace(old_atr_end, new_atr_end)
@@ -207,7 +267,10 @@ new_crowd_end = """    plaza_brzezno: 0.3, park_oliwski: 0.1, hala_targowa: 0.3,
     hevelianum: 0.3, muzeum_bursztynu: 0.3, katedra_oliwska: 0.25, zoo_oliwa: 0.35,
     plaza_stogi: 0.2, stocznia_100cznia: 0.35, ambersky: 0.4, dwor_artusa: 0.25,
     ulica_mariacka: 0.35, wyspa_spichrzow: 0.4, filharmonia_olowianka: 0.2,
-    park_motlawa: 0.15, ratusz_glowny: 0.3, kosciol_katarzyny: 0.2
+    park_motlawa: 0.15, ratusz_glowny: 0.3, kosciol_katarzyny: 0.2,
+    rest_gdanska: 0.35, gdanski_bowke: 0.35, goldwasser: 0.4, piwna_47: 0.3, mercato: 0.25, rest_oliwa: 0.2,
+    slony_spichlerz: 0.4, bar_pod_ryba: 0.3, drukarnia_kawa: 0.25, flisak_76: 0.25, montownia_food: 0.3,
+    dom_uphagena: 0.2, muzeum_morskie: 0.25, park_reagana: 0.15, molo_brzezno: 0.3, papugarnia: 0.25
 };
 const START_PT = { lat: 54.3505, lon: 18.6530 }; // centrum Gdanska (Srodmiescie)
 function distKm(a, b) {
@@ -282,14 +345,14 @@ cf = cf.replace(
     "    topic: 'smarttour/agent/crowd/res',\n"
     "    payload: { from: 'crowd', to: 'coordinator', type: 'response', correlation_id: msg.payload.correlation_id, payload: { crowd: crowd, travel: travel } }\n"
     "};",
-    "// Czas przejscia/przejazdu wg trybu: walk (4.5 km/h), bike (15 km/h), car (25 km/h + 5 min powyzej 1.5 km).\n"
+    "// Czas przejscia/przejazdu wg trybu + staly bufor 5 min na odpoczynek/wejscie.\n"
     "function travelMin(a, b) {\n"
     "    const km = distKm(a, b) * 1.3;\n"
     "    let min;\n"
     "    if (mode === 'walk') min = km / 4.5 * 60;\n"
     "    else if (mode === 'bike') min = km / 15 * 60;\n"
     "    else min = km <= 1.5 ? km / 4.5 * 60 : 5 + km / 25 * 60;\n"
-    "    return Math.ceil(min / 5) * 5;\n"
+    "    return Math.ceil(min / 5) * 5 + 5;\n"
     "}\n"
     "const travel = { _start: {} };\n"
     "for (const a of list) {\n"
@@ -311,15 +374,27 @@ pf = pf.replace(
     "const MIN_SCORE = 0.15;   // słabszych atrakcji nie proponujemy",
     "const MIN_SCORE = 0.15;\n"
     "const mode = p.transport || 'car';\n"
+    "const wantLunch = p.want_lunch !== false;\n"
     "const MAX_KM = mode === 'walk' ? 3.0 : (mode === 'bike' ? 8.5 : 999);"
 )
 pf = pf.replace(
     "        const walk = prev && p.travel[prev] && p.travel[prev][a.id] !== undefined ? p.travel[prev][a.id] : (prev ? 15 : 0);\n"
     "        const start = t + walk;",
     "        if (p.dist_start && p.dist_start[a.id] > MAX_KM) continue;\n"
+    "        const hasRestaurant = items.some(x => info[x.id] && info[x.id].subtype === 'restaurant');\n"
     "        const startWalk = !prev && p.travel._start && p.travel._start[a.id] !== undefined ? p.travel._start[a.id] : 0;\n"
     "        const walk = prev && p.travel[prev] && p.travel[prev][a.id] !== undefined ? p.travel[prev][a.id] : (prev ? 15 : startWalk);\n"
-    "        const start = prev ? t + walk : t;"
+    "        const start = prev ? t + walk : t;\n"
+    "        if (a.subtype === 'restaurant' && (!wantLunch || hasRestaurant || start < 720 || start >= 960)) continue;"
+)
+pf = pf.replace(
+    "        const value = score - walk / 100;",
+    "        const lunchBonus = (a.subtype === 'restaurant' && wantLunch && !hasRestaurant && start >= 720 && start < 900) ? 0.25 : 0;\n"
+    "        const value = score + lunchBonus - walk / 100;"
+)
+pf = pf.replace(
+    "items.push({ id: best.a.id, name: best.a.name, type: best.a.type, indoor: best.a.indoor, start: hhmm(best.start), end: hhmm(best.end) });",
+    "items.push({ id: best.a.id, name: best.a.name, type: best.a.type, subtype: best.a.subtype || null, indoor: best.a.indoor, start: hhmm(best.start), end: hhmm(best.end) });"
 )
 planner["func"] = pf
 
@@ -375,8 +450,18 @@ nodes = [
              "if (c.cmd === 'plan') {\n"
              "    const prof = typeof c.profile === 'string' && c.profile.length <= 24 ? c.profile : 'rodzina';\n"
              "    const tr = ['walk', 'bike', 'car'].includes(c.transport) ? c.transport : 'car';\n"
+             "    const hh = s => typeof s === 'string' && /^\\d{2}:\\d{2}$/.test(s) ? s : null;\n"
              "    node.status({ text: 'plan: ' + prof + ' (' + tr + ')' });\n"
-             "    return [{ payload: { profile: prof, weights: c.weights || null, transport: tr } }, null, null];\n"
+             "    return [{ payload: { profile: prof, weights: c.weights || null, transport: tr, from: hh(c.from) || '10:00', to: hh(c.to) || '18:00', want_lunch: c.want_lunch !== false, now: hh(c.now) || hh(c.from) || '10:00' } }, null, null];\n"
+             "}\n"
+             "if (c.cmd === 'clock' && typeof c.now === 'string' && /^\\d{2}:\\d{2}$/.test(c.now)) {\n"
+             "    node.status({ text: 'zegar: ' + c.now });\n"
+             "    return [{ payload: { cmd: 'clock', now: c.now } }, null, null];\n"
+             "}\n"
+             "if (c.cmd === 'weather' && ['rain_probability', 'temperature', 'pm10', 'wind'].includes(c.field)) {\n"
+             "    const tag = 'weather:' + c.field + ':' + Number(c.value) + ':' + Number(c.fromH) + ':' + Number(c.toH);\n"
+             "    node.status({ text: tag });\n"
+             "    return [null, { payload: tag }, null];\n"
              "}\n"
              "if (c.cmd === 'sim' && SCENARIOS.includes(c.scenario)) {\n"
              "    node.status({ text: 'scenariusz: ' + c.scenario });\n"
@@ -460,6 +545,10 @@ nodes = [
     {"id": "st_crowd_in_ev", "type": "mqtt in", "z": "st_tab047", "name": "", "topic": "smarttour/src/events",
      "qos": "1", "datatype": "json", "broker": "st_broker", "nl": False, "rap": True, "rh": 0, "inputs": 0,
      "x": 240, "y": 200, "wires": [["st_fn049"]]},
+    # Zegar reczny (+1h): Koordynator slucha smarttour/user/+/clock
+    {"id": "st_koord_in_clk", "type": "mqtt in", "z": "st_tab026", "name": "", "topic": "smarttour/user/+/clock",
+     "qos": "1", "datatype": "json", "broker": "st_broker", "nl": False, "rap": True, "rh": 0, "inputs": 0,
+     "x": 200, "y": 240, "wires": [["st_fn027"]]},
 ]
 
 ui_ids = {n["id"] for n in nodes}
