@@ -41,12 +41,38 @@ return msg;
 """
 
 pog_fn = next(n for n in flows if n.get("name") == "agent pogody")
-pog_fn["func"] = pog_fn["func"].replace(
+pf_pog = pog_fn["func"]
+pf_pog = pf_pog.replace(
+    "    const comfort = [];   // ocena warunków na zewnątrz dla każdej godziny, od 0 do 1\n"
+    "    const beach = [];     // czy w danej godzinie jest pogoda na plażę",
+    "    const comfort = [];\n"
+    "    const beach = [];\n"
+    "    const cold_beach = []; // kara dla plazy przy chlodzie (<=10C)"
+)
+pf_pog = pf_pog.replace(
     "if (f.temperature[h] >= 30 || f.pm10[h] >= 100 || f.wind[h] >= 50) c = Math.min(c, 0.1);",
     "if (f.temperature[h] >= 35) c = Math.min(c, 0.05);\n"
     "        else if (f.temperature[h] >= 30) c = Math.min(c, 0.25);\n"
-    "        if (f.pm10[h] >= 100 || f.wind[h] >= 50) c = Math.min(c, 0.1);"
+    "        else if (f.temperature[h] <= -5) c = Math.min(c, 0.15);\n"
+    "        else if (f.temperature[h] <= 4) c = Math.min(c, 0.50);\n"
+    "        else if (f.temperature[h] <= 10) c = Math.min(c, 0.70);\n"
+    "        if (f.pm10[h] >= 100 || f.wind[h] >= 50) c = Math.min(c, 0.1);\n"
+    "        cold_beach.push(f.temperature[h] <= 4 ? 0.1 : (f.temperature[h] <= 10 ? 0.15 : 1));"
 )
+pf_pog = pf_pog.replace(
+    "context.set('weather', { outdoor_comfort: comfort, beach: beach });",
+    "context.set('weather', { outdoor_comfort: comfort, beach: beach, cold_beach: cold_beach });"
+)
+pf_pog = pf_pog.replace(
+    "addAlert('beach', beach, Math.max(...f.temperature));",
+    "addAlert('cold', f.temperature.map(v => v <= -5), Math.min(...f.temperature));\n"
+    "    addAlert('beach', beach, Math.max(...f.temperature));"
+)
+pf_pog = pf_pog.replace(
+    "const w = context.get('weather') || { outdoor_comfort: new Array(24).fill(1), beach: new Array(24).fill(false) };",
+    "const w = context.get('weather') || { outdoor_comfort: new Array(24).fill(1), beach: new Array(24).fill(false), cold_beach: new Array(24).fill(1) };"
+)
+pog_fn["func"] = pf_pog
 
 prof_fn = next(n for n in flows if n.get("name") == "agent profilu")
 prof_fn["func"] = """// Dane: gotowe profile (rodzina, para) lub wlasne wagi z suwakow (0-1).
@@ -129,7 +155,7 @@ f = f.replace(
     "            attractions: p.attractions.attractions, crowd: p.crowd.crowd\n"
     "        }, id);",
     "        ask('recommend', {\n"
-    "            weights: p.profile.weights, outdoor_comfort: p.weather.outdoor_comfort, beach: p.weather.beach,\n"
+    "            weights: p.profile.weights, outdoor_comfort: p.weather.outdoor_comfort, beach: p.weather.beach, cold_beach: p.weather.cold_beach,\n"
     "            attractions: p.attractions.attractions, crowd: p.crowd.crowd, crowdByHour: p.crowd.crowdByHour\n"
     "        }, id);"
 )
@@ -202,14 +228,32 @@ koord["func"] = f.replace(old_plan, new_plan)
 # ---------- 1b. Dynamiczne zdarzenia z mapy (crowd:<id> i close:<id>) w Symulatorze ----------
 sim = by_id["st_fn013"] if "st_fn013" in by_id else next(n for n in flows if n.get("name") == "scenariusz")
 sf = sim["func"]
+sf = sf.replace(
+    "    case 'reset':\n"
+    "        send('weather', weather, true);\n"
+    "        send('crowd', []);\n"
+    "        send('closures', []);\n"
+    "        send('events', []);\n"
+    "        break;",
+    "    case 'reset':\n"
+    "        context.set('zones', []);\n"
+    "        send('weather', weather, true);\n"
+    "        send('crowd', []);\n"
+    "        send('closures', []);\n"
+    "        send('events', []);\n"
+    "        break;"
+)
 old_sim_end = "node.status({ text: 'ostatnio: ' + msg.payload });"
 new_sim_end = """if (msg.payload === 'impreza') {
-    send('events', [{
+    const zones = context.get('zones') || [];
+    const ev = {
         id: 'impreza_centrum', name: 'Impreza na Długim Targu', crowd_only: true,
         crowd_radius_km: 0.35, crowd_boost: 0.65, lat: 54.3488, lon: 18.6535
-    }]);
+    };
+    const next = zones.filter(z => z.id !== ev.id).concat([ev]);
+    context.set('zones', next);
+    send('events', next);
 } else if (typeof msg.payload === 'string' && msg.payload.startsWith('weather:')) {
-    // format: weather:<field>:<val>:<fromH>:<toH>
     const parts = msg.payload.split(':');
     const fld = parts[1], val = Number(parts[2]), fh = Number(parts[3]), th = Number(parts[4]);
     const normals = { rain_probability: 5, temperature: 20, pm10: 30, wind: 10 };
@@ -218,20 +262,27 @@ new_sim_end = """if (msg.payload === 'impreza') {
         send('weather', weather, true);
     }
 } else if (typeof msg.payload === 'string' && msg.payload.startsWith('crowd:')) {
-    // format: crowd:<id> albo crowd:<id>:<fromHH>:<toHH>
     const parts = msg.payload.split(':');
     const obj = { id: parts[1], level: 0.95 };
     if (parts[2] && parts[3]) { obj.from = parts[2].padStart(2, '0') + ':00'; obj.to = parts[3].padStart(2, '0') + ':00'; }
     send('crowd', [obj]);
 } else if (typeof msg.payload === 'string' && msg.payload.startsWith('zone:')) {
-    // format: zone:<lat>:<lon>:<radKm>:<fromHH>:<toHH>:<name>
+    // dopisuje kolejna strefe tloku do listy aktywnych stref
     const parts = msg.payload.split(':');
+    const zones = context.get('zones') || [];
     const ev = {
-        id: 'impreza_custom', name: parts.slice(6).join(':') || 'Impreza masowa', crowd_only: true,
+        id: 'z_' + Date.now(), name: parts.slice(6).join(':') || 'Impreza masowa', crowd_only: true,
         lat: Number(parts[1]), lon: Number(parts[2]), crowd_radius_km: Number(parts[3]) || 0.35, crowd_boost: 0.65
     };
     if (parts[4] && parts[5] && parts[4] !== 'all') { ev.from = parts[4].padStart(2, '0') + ':00'; ev.to = parts[5].padStart(2, '0') + ':00'; }
-    send('events', [ev]);
+    const next = zones.concat([ev]);
+    context.set('zones', next);
+    send('events', next);
+} else if (typeof msg.payload === 'string' && msg.payload.startsWith('zone_del:')) {
+    const id = msg.payload.slice(9);
+    const next = (context.get('zones') || []).filter(z => z.id !== id);
+    context.set('zones', next);
+    send('events', next);
 } else if (typeof msg.payload === 'string' && msg.payload.startsWith('close:')) {
     send('closures', [msg.payload.slice(6)]);
 }
@@ -391,17 +442,19 @@ cf = cf.replace(
     "    context.set('events', msg.payload);\n"
     "    const last = context.get('last_list') || [];\n"
     "    const measured = context.get('measured') || [];\n"
-    "    const z = msg.payload.find(e => e.crowd_radius_km);\n"
-    "    const hit = [];\n"
-    "    if (z) {\n"
+    "    const zones = msg.payload.filter(e => e.crowd_radius_km);\n"
+    "    const hitSet = new Set();\n"
+    "    for (const z of zones) {\n"
     "        const testH = z.from ? Number(z.from.slice(0, 2)) : 12;\n"
     "        for (const a of last) {\n"
-    "            if (eventBoostAt(a, msg.payload, testH) > 0 && levelAt(a, measured, msg.payload, testH) >= CROWD_LIMIT) hit.push(a.id);\n"
+    "            if (eventBoostAt(a, [z], testH) > 0 && levelAt(a, measured, msg.payload, testH) >= CROWD_LIMIT) hitSet.add(a.id);\n"
     "        }\n"
     "    }\n"
-    "    node.status({ text: hit.length ? 'strefa tłoku: ' + hit.length + ' atrakcji' : 'tłok: 0' });\n"
+    "    const hit = Array.from(hitSet);\n"
+    "    node.status({ text: hit.length ? 'strefy tłoku (' + zones.length + '): ' + hit.length + ' atrakcji' : 'tłok: 0' });\n"
     "    if (!hit.length) return null;\n"
-    "    return { topic: 'smarttour/crowd/alert', payload: { from: 'crowd', to: 'monitor', type: 'alert', payload: { alert: 'crowd_zone', name: z.name, ids: hit, from: z.from || null, to: z.to || null } } };\n"
+    "    const lastZ = zones[zones.length - 1];\n"
+    "    return { topic: 'smarttour/crowd/alert', payload: { from: 'crowd', to: 'monitor', type: 'alert', payload: { alert: 'crowd_zone', name: lastZ.name, ids: hit, from: lastZ.from || null, to: lastZ.to || null } } };\n"
     "}\n\n"
     "// Pytanie od Koordynatora: obłożenie (per godzina) i czasy przejść dla podanych atrakcji.\n"
     "const list = msg.payload.payload.attractions;\n"
@@ -458,11 +511,14 @@ cf = cf.replace(
 )
 crowd["func"] = cf
 
-# ---------- 1c2. Rekomendacje korzystaja z godzinowego tloku crowdByHour ----------
+# ---------- 1c2. Rekomendacje korzystaja z godzinowego tloku crowdByHour + kary dla plazy w chlodzie ----------
 rec = next(n for n in flows if n.get("name") == "agent rekomendacji")
 rec["func"] = rec["func"].replace(
-    "let score = pref * weather * (1 - p.crowd[a.id]);",
-    "const cr = (p.crowdByHour && p.crowdByHour[a.id]) ? p.crowdByHour[a.id][h] : p.crowd[a.id];\n"
+    "const weather = a.indoor ? 0.8 : p.outdoor_comfort[h];\n"
+    "        let score = pref * weather * (1 - p.crowd[a.id]);",
+    "let weather = a.indoor ? 0.8 : p.outdoor_comfort[h];\n"
+    "        if (a.type === 'plaza' && p.cold_beach && p.cold_beach[h] < 1) weather *= p.cold_beach[h];\n"
+    "        const cr = (p.crowdByHour && p.crowdByHour[a.id]) ? p.crowdByHour[a.id][h] : p.crowd[a.id];\n"
     "        let score = pref * weather * (1 - cr);"
 )
 
@@ -556,6 +612,15 @@ mf = mf.replace(
     "    }\n"
     "}"
 )
+mf = mf.replace(
+    "if (['rain', 'heat', 'smog', 'wind'].includes(a.alert)) {",
+    "if (['rain', 'heat', 'smog', 'wind', 'cold'].includes(a.alert)) {"
+)
+mf = mf.replace(
+    "        wind: 'Od ' + a.from + ' będzie silny wiatr.'",
+    "        wind: 'Od ' + a.from + ' będzie silny wiatr.',\n"
+    "        cold: 'Od ' + a.from + ' będzie silny mróz.'"
+)
 mon["func"] = mf
 
 # ---------- 2. Zakladka Panel (UI) ----------
@@ -613,6 +678,10 @@ nodes = [
              "    const tag = 'zone:' + Number(c.lat) + ':' + Number(c.lon) + ':' + (Number(c.radiusKm) || 0.35) + ':' + fh + ':' + th + ':' + nm;\n"
              "    node.status({ text: 'strefa: ' + nm });\n"
              "    return [null, { payload: tag }, null];\n"
+             "}\n"
+             "if (c.cmd === 'zone_del' && typeof c.id === 'string' && /^[a-z0-9_]+$/.test(c.id)) {\n"
+             "    node.status({ text: 'usuwam strefę: ' + c.id });\n"
+             "    return [null, { payload: 'zone_del:' + c.id }, null];\n"
              "}\n"
              "if (c.cmd === 'sim' && SCENARIOS.includes(c.scenario)) {\n"
              "    node.status({ text: 'scenariusz: ' + c.scenario });\n"

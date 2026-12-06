@@ -41,7 +41,8 @@
   /* Kontrolki */
   .toggle { display: flex; gap: 5px; margin-bottom: 7px; }
   .toggle button { flex: 1; text-align: center; padding: 6px 5px; font-size: 12.5px; }
-  button, select, input[type=text] { font: inherit; font-size: 12.5px; border: 1px solid var(--linia); background: #fff; border-radius: 7px; padding: 6px 8px; text-align: left; }
+  button, select, input[type=text], input[type=number] { font: inherit; font-size: 12.5px; border: 1px solid var(--linia); background: #fff; border-radius: 7px; padding: 6px 8px; text-align: left; }
+  input[type=number] { width: 100%; }
   button { cursor: pointer; }
   button:hover { background: #f8fafc; border-color: #cbd5e1; }
   .toggle button.on { background: #0f172a; color: #fff; border-color: #0f172a; }
@@ -75,6 +76,8 @@
   .clkbtns button:hover { background: var(--sterowanie); filter: brightness(1.08); }
   .clkbtns .b30 { background: #334155; }
   .clkbtns .b30:hover { background: #334155; filter: brightness(1.15); }
+  .clkbtns .brst { background: #e2e8f0; color: #334155; }
+  .clkbtns .brst:hover { background: #cbd5e1; color: #0f172a; }
 
   /* Srodek tab 1 */
   #center { display: flex; flex-direction: column; }
@@ -167,17 +170,26 @@
   #log .ty.alert, #log .ty.replan { background: #fef9c3; color: #854d0e; }
   #log .ty.plan, #log .ty.notify { background: var(--decyzje-bg); color: #166534; }
   #log .det { color: var(--szary); font-size: 10.5px; }
-  #log pre.raw { display: none; margin: 5px 0 2px; padding: 6px; background: #0f172a; color: #e2e8f0; border-radius: 6px; font-size: 10.5px; overflow: auto; max-height: 180px; white-space: pre-wrap; word-break: break-word; }
+  #log pre.raw { display: none; margin: 5px 0 2px; padding: 6px; background: #0f172a; color: #e2e8f0; border-radius: 6px; font-size: 10.5px; overflow: auto; max-height: 240px; white-space: pre-wrap; word-break: break-word; }
   #log > div.open pre.raw { display: block; }
 
-  /* Tab 2: kwadratowa mapa symulatora */
-  #simMapSec { display: flex; flex-direction: column; align-items: center; }
-  .simtop { width: 100%; display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+  /* Tab 2: szeroka mapa symulatora + podsumowanie zdarzen dnia */
+  #simMapSec { display: flex; flex-direction: column; }
+  .simtop { width: 100%; display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
   #simCoords { font-family: Consolas, monospace; font-size: 12px; color: var(--szary); }
-  #simMap { width: min(100%, calc(100vh - 125px)); aspect-ratio: 1 / 1; border-radius: 10px; border: 1px solid var(--linia); background: #e2e8f0; z-index: 1; }
+  #simMap { width: 100%; flex: 1; min-height: 430px; border-radius: 10px; border: 1px solid var(--linia); background: #e2e8f0; z-index: 1; }
+  #simMap.picking { cursor: crosshair; box-shadow: 0 0 0 3px #ef4444; }
+  .pickbtn.on { background: #fee2e2; border-color: #ef4444; color: #991b1b; font-weight: 600; }
   .legend { display: flex; gap: 14px; font-size: 12px; color: var(--szary); margin-top: 8px; }
   .legend span { display: inline-flex; align-items: center; gap: 5px; }
   .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  #evSummary { margin-top: 10px; padding: 9px 11px; background: #f8fafc; border: 1px solid var(--linia); border-radius: 8px; }
+  #evSummary h3 { margin: 0 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--szary); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; padding: 4px 9px; border-radius: 14px; background: #fff; border: 1px solid var(--linia); color: #334155; }
+  .chip.z { border-color: #fca5a5; background: #fef2f2; color: #991b1b; }
+  .chip.w { border-color: #93c5fd; background: #eff6ff; color: #1e3a8a; }
+  .chip button { border: none; background: transparent; padding: 0 2px; color: inherit; font-weight: 700; cursor: pointer; font-size: 12px; }
 </style>
 </head>
 <body>
@@ -227,6 +239,7 @@
         <div class="clkbtns">
           <button class="b30" id="btnTick30">+30m</button>
           <button id="btnTick">+1h</button>
+          <button class="brst" id="btnResetDay">Reset dnia</button>
         </div>
       </div>
       <div id="profileLabel"></div>
@@ -290,6 +303,8 @@
         <option value="rain_probability:35">🌧️ Mżawka (35%)</option>
         <option value="rain_probability:70" selected>🌧️ Deszcz (70%)</option>
         <option value="rain_probability:95">⛈️ Ulewa (95%)</option>
+        <option value="temperature:2">🧥 Zimno (2°C)</option>
+        <option value="temperature:-8">🥶 Silny mróz (-8°C)</option>
         <option value="temperature:27">🏖️ Plażowo (27°C)</option>
         <option value="temperature:31">🔥 Upał (31°C)</option>
         <option value="temperature:36">🌋 Skwar (36°C)</option>
@@ -304,22 +319,20 @@
       <button class="bluebtn" id="btnOpenMeteo" style="margin:0">🌐 Pobierz z Open-Meteo</button>
     </div>
 
-    <h2>Strefa imprezy / tłoku</h2>
+    <h2>Strefy imprezy / tłoku</h2>
     <div class="box">
       <input type="text" id="zName" value="Impreza na Długim Targu" placeholder="Nazwa wydarzenia">
       <div class="row3" style="margin:0">
-        <label class="field">Promień
-          <select id="zRad">
-            <option value="0.2">200 m</option>
-            <option value="0.35" selected>350 m</option>
-            <option value="0.6">600 m</option>
-            <option value="1.0">1 km</option>
-          </select>
+        <label class="field">Promień (m)
+          <input type="number" id="zRad" value="350" min="100" max="3000" step="50">
         </label>
         <label class="field">Od<select id="zFrom"></select></label>
         <label class="field">Do<select id="zTo"></select></label>
       </div>
-      <button class="darkbtn" id="btnZone">Postaw strefę tłoku</button>
+      <div class="row2" style="margin:0">
+        <button class="pickbtn" id="btnPickZone" style="text-align:center">📍 Wskaż na mapie</button>
+        <button class="darkbtn" id="btnZone">Dodaj strefę</button>
+      </div>
     </div>
     <button class="mutedbtn" id="btnReset">Reset zdarzeń</button>
   </section>
@@ -327,7 +340,7 @@
   <section id="simMapSec">
     <div class="simtop">
       <h2>Mapa miejsc (56) i stref</h2>
-      <div id="simCoords">punkt strefy: 54.3488, 18.6535</div>
+      <div id="simCoords">Długi Targ (54.3488, 18.6535)</div>
     </div>
     <div id="simMap"></div>
     <div class="legend">
@@ -335,6 +348,10 @@
       <span><i class="dot" style="background:#f59e0b"></i> plener</span>
       <span><i class="dot" style="background:#9333ea"></i> restauracja</span>
       <span><i class="dot" style="background:#dc2626"></i> strefa tłoku</span>
+    </div>
+    <div id="evSummary">
+      <h3>Aktywne zdarzenia dnia</h3>
+      <div class="chips" id="evChips"><span style="font-size:12px;color:#64748b">Brak aktywnych zdarzeń (pogodnie).</span></div>
     </div>
   </section>
 </div>
@@ -361,7 +378,7 @@ const NAMES = { user: 'Użytkownik', simulator: 'Symulator', coordinator: 'Koord
   weather: 'Pogoda', attractions: 'Atrakcje', crowd: 'Tłum', recommend: 'Rekomendacje', planner: 'Planowanie' };
 const SRC_TO = { weather: 'weather', crowd: 'crowd', closures: 'attractions', events: 'attractions' };
 const TYPES = { historia: 'historia', sztuka: 'sztuka', natura: 'natura', plaza: 'plaża', gastronomia: 'gastronomia', rozrywka: 'rozrywka' };
-const ALERTS = { rain: 'deszcz', heat: 'upał', smog: 'smog', wind: 'wiatr', beach: 'pogoda plażowa', crowd: 'tłok', crowd_zone: 'strefa tłoku', closed: 'zamknięcie', event: 'wydarzenie' };
+const ALERTS = { rain: 'deszcz', heat: 'upał', cold: 'mróz', smog: 'smog', wind: 'wiatr', beach: 'pogoda plażowa', crowd: 'tłok', crowd_zone: 'strefa tłoku', closed: 'zamknięcie', event: 'wydarzenie' };
 const TR_LABEL = { walk: 'pieszo', bike: 'rower', car: 'auto' };
 const OSRM_PROF = { walk: 'foot', bike: 'bike', car: 'driving' };
 const $ = id => document.getElementById(id);
@@ -382,8 +399,9 @@ let count = 0;
 let alertTimer = null;
 let ws;
 let map = null, mapLayer = null, routeReq = 0;
-let simMap = null, simLayer = null, simPreview = null;
-let zoneLat = 54.3488, zoneLon = 18.6535;
+let simMap = null, simLayer = null, simPreview = null, simZonesLayer = null;
+let zoneLat = 54.3488, zoneLon = 18.6535, pickingZone = false;
+let activeWeatherDesc = '', activeClosures = [], activeCrowds = [];
 let flashQueue = [], flashRunning = false;
 
 // ---------- Selecty godzin ----------
@@ -392,9 +410,18 @@ function fillHours(sel, minH, maxH, def, anyLabel) {
   for (let i = minH; i <= maxH; i++) h += '<option value="' + i + '"' + (i === def ? ' selected' : '') + '>' + pad2(i) + ':00</option>';
   sel.innerHTML = h;
 }
+function syncLunchHours() {
+  const fh = Number($('dayFrom').value), th = Number($('dayTo').value);
+  const prev = Number($('lunchHour').value) || 13;
+  const lo = Math.min(fh + 1, th - 1), hi = Math.max(lo, th - 1);
+  const def = Math.max(lo, Math.min(hi, prev));
+  fillHours($('lunchHour'), lo, hi, def);
+}
 fillHours($('dayFrom'), 8, 16, 10);
 fillHours($('dayTo'), 13, 22, 18);
-fillHours($('lunchHour'), 12, 18, 13);
+syncLunchHours();
+$('dayFrom').onchange = syncLunchHours;
+$('dayTo').onchange = syncLunchHours;
 fillHours($('wFrom'), 8, 22, 12);
 fillHours($('wTo'), 9, 23, 18);
 fillHours($('zFrom'), 8, 22, -1, 'Teraz');
@@ -455,6 +482,10 @@ function tick(delta) {
 }
 $('btnTick30').onclick = () => tick(30);
 $('btnTick').onclick = () => tick(60);
+$('btnResetDay').onclick = () => {
+  setClockMin(dayFromMin);
+  send({ cmd: 'clock', now: fmtMin(dayFromMin) });
+};
 
 // ---------- Mapy ----------
 function initMap() {
@@ -474,25 +505,59 @@ function initSimMap() {
   simMap = L.map('simMap', { zoomControl: true }).setView([54.368, 18.635], 12);
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '&copy; OpenStreetMap' }).addTo(simMap);
   simLayer = L.layerGroup().addTo(simMap);
+  simZonesLayer = L.layerGroup().addTo(simMap);
   simPreview = L.layerGroup().addTo(simMap);
   renderSimCatalog();
-  renderSimPreview();
+  renderSimZones();
   simMap.on('click', e => {
+    if (!pickingZone) return;
     zoneLat = Number(e.latlng.lat.toFixed(4));
     zoneLon = Number(e.latlng.lng.toFixed(4));
-    $('simCoords').textContent = 'punkt strefy: ' + zoneLat + ', ' + zoneLon;
+    $('simCoords').textContent = 'wybrany punkt: ' + zoneLat + ', ' + zoneLon;
     renderSimPreview();
   });
 }
+function setPicking(on) {
+  pickingZone = on;
+  $('btnPickZone').classList.toggle('on', on);
+  $('btnPickZone').textContent = on ? '✓ Kliknij na mapie' : '📍 Wskaż na mapie';
+  if ($('simMap')) $('simMap').classList.toggle('picking', on);
+  if (on) renderSimPreview();
+  else if (simPreview) simPreview.clearLayers();
+}
+$('btnPickZone').onclick = () => setPicking(!pickingZone);
 function renderSimPreview() {
   if (!simPreview) return;
   simPreview.clearLayers();
-  const rad = Number($('zRad').value) * 1000;
+  if (!pickingZone) return;
+  const rad = Math.max(100, Math.min(3000, Number($('zRad').value) || 350));
   L.circle([zoneLat, zoneLon], {
-    radius: rad, color: '#dc2626', weight: 2, fillColor: '#ef4444', fillOpacity: 0.16, dashArray: '6 4'
+    radius: rad, color: '#ea580c', weight: 2, fillColor: '#fb923c', fillOpacity: 0.2, dashArray: '4 4'
   }).addTo(simPreview);
 }
-$('zRad').onchange = renderSimPreview;
+function renderSimZones() {
+  if (!simZonesLayer) return;
+  simZonesLayer.clearLayers();
+  crowdZones.forEach(z => {
+    L.circle([z.lat, z.lon], {
+      radius: z.crowd_radius_km * 1000, color: '#dc2626', weight: 2, fillColor: '#ef4444', fillOpacity: 0.18, dashArray: '6 4'
+    }).bindPopup('<b>' + esc(z.name) + '</b><br>Promień ' + Math.round(z.crowd_radius_km * 1000) + ' m' + (z.from ? ' (' + z.from + '-' + z.to + ')' : '')).addTo(simZonesLayer);
+  });
+}
+$('zRad').oninput = renderSimPreview;
+
+function renderEvSummary() {
+  const chips = [];
+  if (activeWeatherDesc) chips.push('<span class="chip w">' + esc(activeWeatherDesc) + '</span>');
+  crowdZones.forEach(z => {
+    const hrs = z.from ? (' ' + z.from + '-' + z.to) : '';
+    chips.push('<span class="chip z">🏟️ ' + esc(z.name) + ' (' + Math.round(z.crowd_radius_km * 1000) + ' m' + hrs + ') <button onclick="delZone(\'' + z.id + '\')" title="Usuń">✕</button></span>');
+  });
+  activeClosures.forEach(id => chips.push('<span class="chip">🚧 Zamknięte: ' + esc(id) + '</span>'));
+  activeCrowds.forEach(c => chips.push('<span class="chip">👥 Tłok: ' + esc(c.id) + (c.from ? ' (' + c.from + '-' + c.to + ')' : '') + '</span>'));
+  $('evChips').innerHTML = chips.length ? chips.join('') : '<span style="font-size:12px;color:#64748b">Brak aktywnych zdarzeń (pogodnie).</span>';
+}
+window.delZone = function(id) { send({ cmd: 'zone_del', id: id }); };
 
 function renderSimCatalog() {
   if (!simLayer) return;
@@ -533,7 +598,6 @@ window.mapAction = function(cmd, id, readHours) {
   if (simMap) simMap.closePopup();
   markScenario(null);
   send({ cmd: cmd, id: id, fromH: fromH, toH: toH });
-  if ($('tab-sim').classList.contains('on')) switchTab('plan');
 };
 async function drawRoute(pts, mode, expectedReq) {
   if (expectedReq !== routeReq) return;
@@ -647,33 +711,40 @@ $('btnPlanFull').onclick = () => triggerPlan(true);
 
 $('btnWeather').onclick = () => {
   const [field, val] = $('wType').value.split(':');
+  const lbl = $('wType').options[$('wType').selectedIndex].text;
   let fh = Number($('wFrom').value), th = Number($('wTo').value);
   if (th <= fh) th = Math.min(24, fh + 2);
   markScenario(null); badWindows = [];
+  activeWeatherDesc = lbl + ' (' + pad2(fh) + ':00-' + pad2(th) + ':00)';
+  renderEvSummary();
   send({ cmd: 'weather', field: field, value: Number(val), fromH: fh, toH: th });
-  switchTab('plan');
 };
 $('btnZone').onclick = () => {
   markScenario(null);
+  const radKm = Math.max(0.1, Math.min(3.0, (Number($('zRad').value) || 350) / 1000));
   send({
-    cmd: 'zone', lat: zoneLat, lon: zoneLon, radiusKm: Number($('zRad').value),
+    cmd: 'zone', lat: zoneLat, lon: zoneLon, radiusKm: radKm,
     fromH: $('zFrom').value, toH: $('zTo').value, name: $('zName').value.trim() || 'Impreza'
   });
-  switchTab('plan');
+  setPicking(false);
 };
 function triggerOpenMeteo() {
   markScenario(null); badWindows = [];
+  activeWeatherDesc = '🌐 Open-Meteo (Gdańsk)';
+  renderEvSummary();
   setBanner('info', 'Open-Meteo', 'Pobieranie aktualnej prognozy 24h dla Gdańska...');
   send({ cmd: 'openmeteo' });
-  switchTab('plan');
 }
 $('btnOpenMeteo').onclick = triggerOpenMeteo;
 $('btnOpenMeteoQuick').onclick = triggerOpenMeteo;
 
 function triggerReset() {
-  markScenario(null); badWindows = []; crowdZones = []; plan = null; prevPlan = null; replanSeen = false;
+  markScenario(null); badWindows = []; crowdZones = []; activeWeatherDesc = ''; activeClosures = []; activeCrowds = [];
+  plan = null; prevPlan = null; replanSeen = false;
+  setPicking(false);
   setClockMin(Number($('dayFrom').value) * 60);
-  renderPlan(); setBanner('', 'Status', 'Zresetowano zdarzenia.');
+  renderPlan(); renderSimZones(); renderEvSummary();
+  setBanner('', 'Status', 'Zresetowano zdarzenia.');
   send({ cmd: 'sim', scenario: 'reset' });
 }
 $('btnReset').onclick = triggerReset;
@@ -703,7 +774,11 @@ function onMqtt(m) {
   if (m.topic === 'smarttour/src/events' && Array.isArray(d)) {
     crowdZones = d.filter(e => e.crowd_radius_km && e.lat && e.lon);
     renderMap(replanSeen && prevPlan);
+    renderSimZones();
+    renderEvSummary();
   }
+  if (m.topic === 'smarttour/src/closures' && Array.isArray(d)) { activeClosures = d; renderEvSummary(); }
+  if (m.topic === 'smarttour/src/crowd' && Array.isArray(d)) { activeCrowds = d; renderEvSummary(); }
   if (type === 'replan') { replanSeen = true; clearTimeout(alertTimer); }
   if (m.topic.endsWith('/plan')) {
     prevPlan = plan; plan = d.payload;
@@ -735,7 +810,7 @@ function details(m, d, isSrc) {
   return '';
 }
 function onAlert(a) {
-  if (['rain', 'heat', 'smog', 'wind'].includes(a.alert)) { badWindows.push(a); renderAxis(); }
+  if (['rain', 'heat', 'cold', 'smog', 'wind'].includes(a.alert)) { badWindows.push(a); renderAxis(); }
   clearTimeout(alertTimer);
   alertTimer = setTimeout(() => {
     if (!replanSeen) setBanner('info', 'Monitor', 'Alert „' + (ALERTS[a.alert] || a.alert) + '” nie dotyczy planu ani profilu (lub jest za daleko w czasie) — bez zmian.');
