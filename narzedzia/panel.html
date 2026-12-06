@@ -22,12 +22,18 @@
   .hbar { display: flex; align-items: center; gap: 8px; }
   .hbtn { font: inherit; font-size: 12px; padding: 5px 10px; border-radius: 7px; border: 1px solid #334155; background: #1e293b; color: #e2e8f0; cursor: pointer; }
   .hbtn:hover { background: #334155; }
-  .clk { display: flex; align-items: center; gap: 6px; background: #1e293b; border: 1px solid #334155; padding: 3px 4px 3px 10px; border-radius: 7px; font-size: 12px; }
-  .clk b { font-variant-numeric: tabular-nums; font-size: 13px; color: #f8fafc; }
-  .clk button { font: inherit; font-size: 11.5px; padding: 3px 8px; border-radius: 5px; border: none; background: var(--sterowanie); color: #fff; font-weight: 600; cursor: pointer; }
-  .clk button:hover { background: var(--sterowanie); filter: brightness(1.1); }
   #conn { font-size: 12px; padding: 4px 10px; border-radius: 12px; background: #7f1d1d; }
   #conn.ok { background: #166534; }
+
+  /* Duzy, wyrazny zegar nad osia czasu */
+  .clkbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 12px; background: #f8fafc; border: 1px solid var(--linia); border-radius: 9px; margin-bottom: 6px; }
+  .clkleft { display: flex; align-items: center; gap: 10px; }
+  #clkVal { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; color: #0f172a; letter-spacing: .02em; }
+  .clkbtns { display: flex; gap: 5px; }
+  .clkbtns button { font-size: 12.5px; font-weight: 600; padding: 5px 10px; border-radius: 6px; border: none; background: var(--sterowanie); color: #fff; cursor: pointer; }
+  .clkbtns button:hover { background: var(--sterowanie); filter: brightness(1.08); }
+  .clkbtns .b30 { background: #334155; }
+  .clkbtns .b30:hover { background: #334155; filter: brightness(1.15); }
 
   main { display: grid; grid-template-columns: 265px 1fr 315px; gap: 12px; padding: 12px; height: calc(100vh - 48px); }
   section { background: var(--karta); border-radius: 10px; padding: 13px; box-shadow: 0 1px 3px rgba(0,0,0,.08); overflow: auto; }
@@ -48,8 +54,10 @@
   .srow span { text-align: right; font-variant-numeric: tabular-nums; color: var(--szary); font-size: 11px; }
   .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 7px; }
   .field { display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: var(--szary); }
-  .chk { display: flex; align-items: center; gap: 7px; font-size: 12.5px; margin-bottom: 8px; cursor: pointer; user-select: none; }
+  .chk { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12.5px; margin-bottom: 8px; }
+  .chk label { display: flex; align-items: center; gap: 6px; cursor: pointer; user-select: none; }
   .chk input { accent-color: #0f172a; width: 15px; height: 15px; cursor: pointer; }
+  .chk select { padding: 3px 6px; font-size: 12px; }
   #btnPlan { width: 100%; background: var(--sterowanie); color: #fff; border: none; font-weight: 600; text-align: center; padding: 9px; font-size: 13.5px; }
   #btnPlan:hover { filter: brightness(1.07); }
   .wbox { display: grid; gap: 6px; padding: 8px; background: #f8fafc; border: 1px solid var(--linia); border-radius: 8px; margin-bottom: 8px; }
@@ -128,10 +136,10 @@
   .layer { border-radius: 8px; padding: 6px 8px 7px; margin-bottom: 6px; }
   .layer > div:first-child { font-size: 10.5px; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 4px; font-weight: 600; }
   .lamps { display: flex; flex-wrap: wrap; gap: 5px; }
-  .lamp { font-size: 12px; padding: 4px 8px; border-radius: 12px; background: #fff; border: 1px solid var(--linia); display: flex; align-items: center; gap: 5px; }
-  .lamp::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #cbd5e1; transition: background .15s; }
+  .lamp { font-size: 12px; padding: 4px 8px; border-radius: 12px; background: #fff; border: 1px solid var(--linia); display: flex; align-items: center; gap: 5px; transition: box-shadow .35s, background .35s, transform .2s; }
+  .lamp::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #cbd5e1; transition: background .25s; }
   .lamp.flash::before { background: currentColor; }
-  .lamp.flash { box-shadow: 0 0 0 2px rgba(0,0,0,.09); font-weight: 600; }
+  .lamp.flash { box-shadow: 0 0 0 3px currentColor; font-weight: 700; transform: scale(1.04); }
   .l-dane { background: var(--dane-bg); color: var(--dane); }
   .l-decyzje { background: var(--decyzje-bg); color: var(--decyzje); }
   .l-sterowanie { background: var(--sterowanie-bg); color: var(--sterowanie); }
@@ -139,19 +147,22 @@
   #count { font-size: 13px; margin: 8px 0; color: #334155; }
   #count b { font-size: 19px; color: #0f172a; }
   #log { font-family: Consolas, monospace; font-size: 11.5px; }
-  #log > div { padding: 4px 5px; border-bottom: 1px solid #f1f5f9; display: grid; grid-template-columns: 1fr auto; gap: 6px; }
+  #log > div { padding: 5px 5px; border-bottom: 1px solid #f1f5f9; cursor: pointer; }
+  #log > div:hover { background: #f8fafc; }
   #log > div.fresh { background: #fefce8; }
+  #log .lhead { display: grid; grid-template-columns: 1fr auto; gap: 6px; }
   #log .ty { font-size: 10px; padding: 1px 6px; border-radius: 8px; background: var(--otoczenie-bg); color: var(--szary); height: fit-content; }
   #log .ty.alert, #log .ty.replan { background: #fef9c3; color: #854d0e; }
   #log .ty.plan, #log .ty.notify { background: var(--decyzje-bg); color: #166534; }
   #log .det { color: var(--szary); font-size: 10.5px; }
+  #log pre.raw { display: none; margin: 5px 0 2px; padding: 6px; background: #0f172a; color: #e2e8f0; border-radius: 6px; font-size: 10.5px; overflow: auto; max-height: 180px; white-space: pre-wrap; word-break: break-word; }
+  #log > div.open pre.raw { display: block; }
 </style>
 </head>
 <body>
 <header>
   <h1>SmartTour <span>Gdańsk</span></h1>
   <div class="hbar">
-    <div class="clk"><span>Teraz:</span><b id="clkVal">10:00</b><button id="btnTick">+1h</button></div>
     <button class="hbtn" id="btnLayout">Układ: Góra / Dół</button>
     <div id="conn">łączenie...</div>
   </div>
@@ -179,7 +190,10 @@
       <label class="field">Od<select id="dayFrom"></select></label>
       <label class="field">Do<select id="dayTo"></select></label>
     </div>
-    <label class="chk"><input type="checkbox" id="chkLunch" checked> 🍽️ Obiad w planie (12:00-16:00)</label>
+    <div class="chk">
+      <label><input type="checkbox" id="chkLunch" checked> 🍽️ Obiad ok.</label>
+      <select id="lunchHour"></select>
+    </div>
     <button id="btnPlan">Zaplanuj dzień</button>
 
     <h2>Pogoda</h2>
@@ -210,7 +224,17 @@
   <!-- SRODEK -->
   <section id="center">
     <div id="banner"><small>Status</small>Wybierz opcje i zaplanuj dzień.</div>
-    <div class="dayhead"><h2>Oś czasu</h2><div id="profileLabel"></div></div>
+    <div class="clkbar">
+      <div class="clkleft">
+        <span style="font-size:18px">🕒</span>
+        <span id="clkVal">10:00</span>
+        <div class="clkbtns">
+          <button class="b30" id="btnTick30">+30m</button>
+          <button id="btnTick">+1h</button>
+        </div>
+      </div>
+      <div id="profileLabel"></div>
+    </div>
     <div id="axis"></div>
     <div class="ticks" id="ticks"></div>
 
@@ -268,7 +292,7 @@ const pad2 = n => String(n).padStart(2, '0');
 let profile = 'rodzina';
 let weights = Object.assign({}, PRESETS.rodzina);
 let transport = 'walk';
-let nowH = 10;
+let nowMin = 10 * 60;
 let dayFromMin = 10 * 60, dayToMin = 18 * 60;
 let plan = null, prevPlan = null;
 let replanSeen = false;
@@ -278,6 +302,7 @@ let count = 0;
 let alertTimer = null;
 let ws;
 let map = null, mapLayer = null, routeReq = 0;
+let flashQueue = [], flashRunning = false;
 
 // ---------- Selecty godzin ----------
 function fillHours(sel, minH, maxH, def) {
@@ -287,8 +312,10 @@ function fillHours(sel, minH, maxH, def) {
 }
 fillHours($('dayFrom'), 8, 16, 10);
 fillHours($('dayTo'), 13, 22, 18);
+fillHours($('lunchHour'), 12, 18, 13);
 fillHours($('wFrom'), 8, 22, 12);
 fillHours($('wTo'), 9, 23, 18);
+$('chkLunch').onchange = () => { $('lunchHour').disabled = !$('chkLunch').checked; };
 
 // ---------- Suwaki profilu ----------
 function renderSliders() {
@@ -313,19 +340,21 @@ $('btnLayout').onclick = () => {
   setTimeout(() => { if (map) map.invalidateSize(); }, 80);
 };
 
-// ---------- Zegar reczny (+1h) ----------
-function setClock(h) {
-  nowH = h;
-  $('clkVal').textContent = pad2(nowH) + ':00';
+// ---------- Zegar reczny (+30m / +1h) ----------
+const fmtMin = m => pad2(Math.floor(m / 60)) + ':' + pad2(m % 60);
+function setClockMin(m) {
+  nowMin = Math.max(dayFromMin, Math.min(dayToMin, m));
+  $('clkVal').textContent = fmtMin(nowMin);
   renderAxis();
   if (plan) renderPlanCards(false);
 }
-$('btnTick').onclick = () => {
-  const maxH = Math.floor(dayToMin / 60);
-  if (nowH >= maxH) return;
-  setClock(nowH + 1);
-  send({ cmd: 'clock', now: pad2(nowH) + ':00' });
-};
+function tick(delta) {
+  if (nowMin >= dayToMin) return;
+  setClockMin(nowMin + delta);
+  send({ cmd: 'clock', now: fmtMin(nowMin) });
+}
+$('btnTick30').onclick = () => tick(30);
+$('btnTick').onclick = () => tick(60);
 
 // ---------- Mapa (Leaflet + OSRM po moveend) ----------
 function initMap() {
@@ -453,12 +482,12 @@ $('btnPlan').onclick = () => {
   let fh = Number($('dayFrom').value), th = Number($('dayTo').value);
   if (th <= fh) { th = Math.min(22, fh + 4); $('dayTo').value = String(th); }
   dayFromMin = fh * 60; dayToMin = th * 60;
-  setClock(fh);
+  setClockMin(dayFromMin);
   markScenario(null);
   send({
     cmd: 'plan', profile: profile, weights: weights, transport: transport,
     from: pad2(fh) + ':00', to: pad2(th) + ':00',
-    want_lunch: $('chkLunch').checked, now: pad2(fh) + ':00'
+    want_lunch: $('chkLunch').checked, lunch_hour: Number($('lunchHour').value), now: pad2(fh) + ':00'
   });
 };
 $('btnWeather').onclick = () => {
@@ -476,7 +505,7 @@ $('btnOpenMeteo').onclick = () => {
 };
 $('btnReset').onclick = () => {
   markScenario(null); badWindows = []; crowdZones = []; plan = null; prevPlan = null; replanSeen = false;
-  setClock(Number($('dayFrom').value));
+  setClockMin(Number($('dayFrom').value) * 60);
   renderPlan(); setBanner('', 'Status', 'Zresetowano zdarzenia.');
   send({ cmd: 'sim', scenario: 'reset' });
 };
@@ -497,8 +526,8 @@ function onMqtt(m) {
   const to = isSrc ? SRC_TO[m.topic.split('/')[2]] : (d.to || '?');
   const type = isSrc ? 'źródło' : (d.type || '?');
   count++; $('cnt').textContent = count;
-  flash(from);
-  addLog(from, to, type, d.correlation_id, details(m, d, isSrc), type);
+  queueFlash(from);
+  addLog(from, to, type, d.correlation_id, details(m, d, isSrc), type, m);
 
   if (type === 'alert') onAlert(d.payload);
   if (m.topic === 'smarttour/src/events' && Array.isArray(d)) {
@@ -546,16 +575,32 @@ function onAlert(a) {
 // ---------- Rysowanie ----------
 function setBanner(cls, label, text) { $('banner').className = cls; $('banner').innerHTML = '<small>' + label + '</small>' + esc(text); }
 function esc(s) { return String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]); }
-function flash(agent) {
-  const el = $('a-' + agent); if (!el) return;
-  el.classList.add('flash'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('flash'), 700);
+// Kolejka animacji lampek: widac kolejnosc fali (co 180 ms), kazda lampka swieci 2s
+function queueFlash(agent) {
+  flashQueue.push(agent);
+  if (flashRunning) return;
+  flashRunning = true;
+  const step = () => {
+    const a = flashQueue.shift();
+    if (!a) { flashRunning = false; return; }
+    const el = $('a-' + a);
+    if (el) {
+      el.classList.add('flash');
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.remove('flash'), 2000);
+    }
+    setTimeout(step, 180);
+  };
+  step();
 }
-function addLog(from, to, type, cid, det, cls) {
+function addLog(from, to, type, cid, det, cls, rawMsg) {
   const row = document.createElement('div');
   row.className = 'fresh';
-  row.innerHTML = '<div>' + (NAMES[from] || from) + ' &rarr; ' + (NAMES[to] || to) +
+  const rawJson = JSON.stringify({ topic: rawMsg.topic, payload: rawMsg.data }, null, 2);
+  row.innerHTML = '<div class="lhead"><div>' + (NAMES[from] || from) + ' &rarr; ' + (NAMES[to] || to) +
     (cid ? ' <span class="det">' + cid + '</span>' : '') + (det ? '<div class="det">' + esc(det) + '</div>' : '') +
-    '</div><span class="ty ' + cls + '">' + type + '</span>';
+    '</div><span class="ty ' + cls + '">' + type + '</span></div><pre class="raw">' + esc(rawJson) + '</pre>';
+  row.onclick = () => row.classList.toggle('open');
   $('log').prepend(row);
   setTimeout(() => row.classList.remove('fresh'), 1500);
   while ($('log').children.length > 60) $('log').lastChild.remove();
@@ -569,7 +614,7 @@ function renderAxis() {
     h += '<div class="seg ' + cls + '" title="' + esc(x.name) + '" style="left:' + pct(toMin(x.start)) + '%;width:' +
       (pct(toMin(x.end)) - pct(toMin(x.start))) + '%">' + esc(x.name) + '</div>';
   });
-  h += '<div class="now" title="Teraz: ' + pad2(nowH) + ':00" style="left:' + pct(nowH * 60) + '%"></div>';
+  h += '<div class="now" title="Teraz: ' + fmtMin(nowMin) + '" style="left:' + pct(nowMin) + '%"></div>';
   $('axis').innerHTML = h;
   const fH = Math.floor(dayFromMin / 60), tH = Math.floor(dayToMin / 60);
   const step = Math.max(1, Math.round((tH - fH) / 4));
@@ -591,7 +636,7 @@ function renderPlanCards(diff) {
   let h = '';
   plan.items.forEach((x, idx) => {
     let badge = '', cls = '';
-    const isPast = toMin(x.end) <= nowH * 60;
+    const isPast = toMin(x.end) <= nowMin;
     if (diff) {
       const old = prevPlan.items.find(o => o.id === x.id);
       if (!old) { badge = '<span class="badge b-new">nowe</span>'; cls = 'new'; }

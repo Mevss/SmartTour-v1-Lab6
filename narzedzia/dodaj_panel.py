@@ -32,6 +32,7 @@ msg.payload = {
         weights: src.weights || null,
         transport: ['walk', 'bike', 'car'].includes(src.transport) ? src.transport : 'car',
         want_lunch: src.want_lunch !== false,
+        lunch_hour: Number.isFinite(Number(src.lunch_hour)) ? Number(src.lunch_hour) : 13,
         now: src.now || src.from || '10:00'
     }
 };
@@ -83,11 +84,11 @@ f = f.replace(
     "    const id = 'run-' + nr;\n"
     "    runs[id] = { window: window, fixed: fixed, reason: reason, parts: {} };\n"
     "    ask('profile', { profile: profile }, id);",
-    "function start(window, profile, fixed, reason, weights, transport, wantLunch) {\n"
+    "function start(window, profile, fixed, reason, weights, transport, wantLunch, lunchHour) {\n"
     "    const nr = (context.get('nr') || 0) + 1;\n"
     "    context.set('nr', nr);\n"
     "    const id = 'run-' + nr;\n"
-    "    runs[id] = { window: window, fixed: fixed, reason: reason, transport: transport || 'car', want_lunch: wantLunch !== false, parts: {}, t0: Date.now() };\n"
+    "    runs[id] = { window: window, fixed: fixed, reason: reason, transport: transport || 'car', want_lunch: wantLunch !== false, lunch_hour: lunchHour || 13, parts: {}, t0: Date.now() };\n"
     "    ask('profile', { profile: profile, weights: weights || null }, id);"
 )
 f = f.replace(
@@ -104,7 +105,7 @@ f = f.replace(
     "else if (msg.topic.endsWith('/request')) {\n"
     "    context.set('request', m.payload);\n"
     "    context.set('now', m.payload.now || m.payload.from);\n"
-    "    start({ from: m.payload.from, to: m.payload.to }, m.payload.profile, [], null, m.payload.weights, m.payload.transport, m.payload.want_lunch);\n"
+    "    start({ from: m.payload.from, to: m.payload.to }, m.payload.profile, [], null, m.payload.weights, m.payload.transport, m.payload.want_lunch, m.payload.lunch_hour);\n"
     "}"
 )
 f = f.replace(
@@ -115,11 +116,21 @@ f = f.replace(
     "        const cutMin = Math.max(toMin(r.from), nowMin);\n"
     "        const fixed = old.items.filter(x => toMin(x.end) <= cutMin && (toMin(x.end) <= nowMin || !r.affected.includes(x.id)));\n"
     "        const from = fixed.length ? fixed[fixed.length - 1].end : (nowMin > toMin(request.from) ? (context.get('now') || request.from) : request.from);\n"
-    "        start({ from: from, to: request.to }, request.profile, fixed, r, request.weights, request.transport, request.want_lunch);"
+    "        start({ from: from, to: request.to }, request.profile, fixed, r, request.weights, request.transport, request.want_lunch, request.lunch_hour);"
 )
 f = f.replace(
     "ask('crowd', { attractions: p.attractions.attractions }, id);",
     "ask('crowd', { attractions: p.attractions.attractions, transport: run.transport }, id);"
+)
+f = f.replace(
+    "        ask('recommend', {\n"
+    "            weights: p.profile.weights, outdoor_comfort: p.weather.outdoor_comfort, beach: p.weather.beach,\n"
+    "            attractions: p.attractions.attractions, crowd: p.crowd.crowd\n"
+    "        }, id);",
+    "        ask('recommend', {\n"
+    "            weights: p.profile.weights, outdoor_comfort: p.weather.outdoor_comfort, beach: p.weather.beach,\n"
+    "            attractions: p.attractions.attractions, crowd: p.crowd.crowd, crowdByHour: p.crowd.crowdByHour\n"
+    "        }, id);"
 )
 f = f.replace(
     "ask('planner', {\n"
@@ -128,7 +139,7 @@ f = f.replace(
     "        }, id);",
     "ask('planner', {\n"
     "            ranking: p.recommend.ranking, attractions: p.attractions.attractions, travel: p.crowd.travel,\n"
-    "            dist_start: p.crowd.dist_start, transport: run.transport, want_lunch: run.want_lunch,\n"
+    "            dist_start: p.crowd.dist_start, transport: run.transport, want_lunch: run.want_lunch, lunch_hour: run.lunch_hour,\n"
     "            from: run.window.from, to: run.window.to, fixed: run.fixed\n"
     "        }, id);"
 )
@@ -146,16 +157,18 @@ new_plan = """// Metryki planu + wspolrzedne + rozbicie oceny (why) + transport.
                 ? p.crowd.travel[prev.id][x.id] : (prev ? toMin(x.start) - toMin(prev.end) : 0);
             let score = r ? 1 : 0, wMin = x.indoor ? 0.8 : 1, isBeach = false;
             const sMin = toMin(x.start), eMin = toMin(x.end);
+            let crMax = p.crowd.crowd[x.id] !== undefined ? p.crowd.crowd[x.id] : 0.2;
             for (let h = Math.floor(sMin / 60); h * 60 < eMin; h++) {
                 if (r) score = Math.min(score, r.byHour[h]);
                 if (!x.indoor) wMin = Math.min(wMin, p.weather.outdoor_comfort[h]);
                 if (x.type === 'plaza' && p.weather.beach[h]) isBeach = true;
+                if (p.crowd.crowdByHour && p.crowd.crowdByHour[x.id]) crMax = Math.max(crMax, p.crowd.crowdByHour[x.id][h]);
             }
             const why = {
                 score: Math.round(score * 100) / 100,
                 pref: p.profile.weights[x.type] || 0.3,
                 weather: Math.round(wMin * 100) / 100,
-                crowd: p.crowd.crowd[x.id] !== undefined ? p.crowd.crowd[x.id] : 0.2,
+                crowd: Math.round(crMax * 100) / 100,
                 walk: walk,
                 beach: isBeach
             };
@@ -181,7 +194,7 @@ new_plan = """// Metryki planu + wspolrzedne + rozbicie oceny (why) + transport.
             free_min: toMin(req.to) - toMin(req.from) - busy - travel,
             ms: Date.now() - run.t0
         };
-        const plan = { profile: p.profile.profile, transport: run.transport, from: req.from, to: req.to, want_lunch: run.want_lunch, weights: p.profile.weights, items: items, catalog: catalog, metrics: metrics };"""
+        const plan = { profile: p.profile.profile, transport: run.transport, from: req.from, to: req.to, now: context.get('now') || req.from, want_lunch: run.want_lunch, lunch_hour: run.lunch_hour, weights: p.profile.weights, items: items, catalog: catalog, metrics: metrics };"""
 assert old_plan in f, "Kod Koordynatora sie zmienil, popraw dodaj_panel.py"
 koord["func"] = f.replace(old_plan, new_plan)
 
@@ -204,7 +217,20 @@ new_sim_end = """if (msg.payload === 'impreza') {
         send('weather', weather, true);
     }
 } else if (typeof msg.payload === 'string' && msg.payload.startsWith('crowd:')) {
-    send('crowd', [{ id: msg.payload.slice(6), level: 0.95 }]);
+    // format: crowd:<id> albo crowd:<id>:<fromHH>:<toHH>
+    const parts = msg.payload.split(':');
+    const obj = { id: parts[1], level: 0.95 };
+    if (parts[2] && parts[3]) { obj.from = parts[2].padStart(2, '0') + ':00'; obj.to = parts[3].padStart(2, '0') + ':00'; }
+    send('crowd', [obj]);
+} else if (typeof msg.payload === 'string' && msg.payload.startsWith('zone:')) {
+    // format: zone:<lat>:<lon>:<radKm>:<fromHH>:<toHH>:<name>
+    const parts = msg.payload.split(':');
+    const ev = {
+        id: 'impreza_custom', name: parts.slice(6).join(':') || 'Impreza masowa', crowd_only: true,
+        lat: Number(parts[1]), lon: Number(parts[2]), crowd_radius_km: Number(parts[3]) || 0.35, crowd_boost: 0.65
+    };
+    if (parts[4] && parts[5] && parts[4] !== 'all') { ev.from = parts[4].padStart(2, '0') + ':00'; ev.to = parts[5].padStart(2, '0') + ':00'; }
+    send('events', [ev]);
 } else if (typeof msg.payload === 'string' && msg.payload.startsWith('close:')) {
     send('closures', [msg.payload.slice(6)]);
 }
@@ -246,7 +272,23 @@ new_atr_end = """    { id: 'muzeum_narodowe', name: 'Muzeum Narodowe', type: 'sz
     { id: 'muzeum_morskie', name: 'Narodowe Muzeum Morskie', type: 'historia', indoor: true, open: '10:00', close: '18:00', visit_min: 75, lat: 54.3512, lon: 18.6589 },
     { id: 'park_reagana', name: 'Park im. Ronalda Reagana', type: 'natura', indoor: false, open: '00:00', close: '23:59', visit_min: 60, lat: 54.4105, lon: 18.6100 },
     { id: 'molo_brzezno', name: 'Molo w Brzeźnie', type: 'plaza', indoor: false, open: '00:00', close: '23:59', visit_min: 45, lat: 54.4148, lon: 18.6258 },
-    { id: 'papugarnia', name: 'Papugarnia Gdańsk', type: 'rozrywka', indoor: true, open: '10:00', close: '19:00', visit_min: 50, lat: 54.3712, lon: 18.6120 }
+    { id: 'papugarnia', name: 'Papugarnia Gdańsk', type: 'rozrywka', indoor: true, open: '10:00', close: '19:00', visit_min: 50, lat: 54.3712, lon: 18.6120 },
+    { id: 'garnizon_wrzeszcz', name: 'Garnizon Kultury (Wrzeszcz)', type: 'rozrywka', indoor: true, open: '10:00', close: '21:00', visit_min: 60, lat: 54.3847, lon: 18.6004 },
+    { id: 'ul_wajdeloty', name: 'Ulica Wajdeloty (Wrzeszcz)', type: 'gastronomia', subtype: 'snack', indoor: false, open: '09:00', close: '22:00', visit_min: 45, lat: 54.3806, lon: 18.6102 },
+    { id: 'park_kuzniczki', name: 'Park Kuźniczki (Wrzeszcz)', type: 'natura', indoor: false, open: '06:00', close: '22:00', visit_min: 45, lat: 54.3801, lon: 18.6068 },
+    { id: 'browar_gdanski', name: 'Browar Gdański (Wrzeszcz)', type: 'gastronomia', subtype: 'restaurant', indoor: true, open: '12:00', close: '22:00', visit_min: 75, lat: 54.3822, lon: 18.6088 },
+    { id: 'wzgorze_pacholek', name: 'Wzgórze Pachołek (wieża)', type: 'natura', indoor: false, open: '06:00', close: '21:00', visit_min: 45, lat: 54.4092, lon: 18.5494 },
+    { id: 'palac_opatow', name: 'Pałac Opatów (Oliwa)', type: 'sztuka', indoor: true, open: '10:00', close: '17:00', visit_min: 60, lat: 54.4110, lon: 18.5608 },
+    { id: 'oliwski_ratusz', name: 'Oliwski Ratusz Kultury', type: 'sztuka', indoor: true, open: '10:00', close: '20:00', visit_min: 50, lat: 54.4084, lon: 18.5622 },
+    { id: 'murale_zaspa', name: 'Szlak Murali na Zaspie', type: 'sztuka', indoor: false, open: '00:00', close: '23:59', visit_min: 60, lat: 54.3945, lon: 18.6015 },
+    { id: 'plaza_jelitkowo', name: 'Plaża Jelitkowo', type: 'plaza', indoor: false, open: '00:00', close: '23:59', visit_min: 90, lat: 54.4265, lon: 18.5960 },
+    { id: 'park_jelitkowski', name: 'Park Jelitkowski', type: 'natura', indoor: false, open: '00:00', close: '23:59', visit_min: 50, lat: 54.4240, lon: 18.5915 },
+    { id: 'bar_przystan', name: 'Bar nad morzem (Jelitkowo)', type: 'gastronomia', subtype: 'snack', indoor: false, open: '11:00', close: '21:00', visit_min: 45, lat: 54.4258, lon: 18.5950 },
+    { id: 'ul_elektrykow', name: 'Ulica Elektryków (Stocznia)', type: 'rozrywka', indoor: false, open: '12:00', close: '23:00', visit_min: 60, lat: 54.3645, lon: 18.6512 },
+    { id: 'zuraw_m3', name: 'Punkt widokowy Żuraw M3', type: 'rozrywka', indoor: false, open: '10:00', close: '20:00', visit_min: 35, lat: 54.3662, lon: 18.6535 },
+    { id: 'sala_bhp', name: 'Historyczna Sala BHP', type: 'historia', indoor: true, open: '10:00', close: '18:00', visit_min: 60, lat: 54.3622, lon: 18.6502 },
+    { id: 'park_orunski', name: 'Park Oruński', type: 'natura', indoor: false, open: '06:00', close: '22:00', visit_min: 60, lat: 54.3248, lon: 18.6275 },
+    { id: 'csw_laznia', name: 'CSW Łaźnia (Dolne Miasto)', type: 'sztuka', indoor: true, open: '12:00', close: '18:00', visit_min: 60, lat: 54.3435, lon: 18.6658 }
 ];"""
 assert old_atr_end in af, "Kod agenta atrakcji sie zmienil, popraw dodaj_panel.py"
 af = af.replace(old_atr_end, new_atr_end)
@@ -270,27 +312,51 @@ new_crowd_end = """    plaza_brzezno: 0.3, park_oliwski: 0.1, hala_targowa: 0.3,
     park_motlawa: 0.15, ratusz_glowny: 0.3, kosciol_katarzyny: 0.2,
     rest_gdanska: 0.35, gdanski_bowke: 0.35, goldwasser: 0.4, piwna_47: 0.3, mercato: 0.25, rest_oliwa: 0.2,
     slony_spichlerz: 0.4, bar_pod_ryba: 0.3, drukarnia_kawa: 0.25, flisak_76: 0.25, montownia_food: 0.3,
-    dom_uphagena: 0.2, muzeum_morskie: 0.25, park_reagana: 0.15, molo_brzezno: 0.3, papugarnia: 0.25
+    dom_uphagena: 0.2, muzeum_morskie: 0.25, park_reagana: 0.15, molo_brzezno: 0.3, papugarnia: 0.25,
+    garnizon_wrzeszcz: 0.3, ul_wajdeloty: 0.3, park_kuzniczki: 0.15, browar_gdanski: 0.3,
+    wzgorze_pacholek: 0.2, palac_opatow: 0.15, oliwski_ratusz: 0.15, murale_zaspa: 0.1,
+    plaza_jelitkowo: 0.25, park_jelitkowski: 0.15, bar_przystan: 0.3,
+    ul_elektrykow: 0.35, zuraw_m3: 0.25, sala_bhp: 0.2, park_orunski: 0.1, csw_laznia: 0.15
 };
 const START_PT = { lat: 54.3505, lon: 18.6530 }; // centrum Gdanska (Srodmiescie)
 function distKm(a, b) {
     const dx = (a.lon - b.lon) * 65, dy = (a.lat - b.lat) * 111;
     return Math.sqrt(dx * dx + dy * dy);
 }
-function eventBoost(a, events) {
+function inHourWindow(obj, h) {
+    if (!obj.from || !obj.to) return true;
+    const fh = Number(obj.from.slice(0, 2)), th = Number(obj.to.slice(0, 2));
+    return h >= fh && h < th;
+}
+function eventBoostAt(a, events, h) {
     let add = 0;
     for (const e of events) {
-        if (e.crowd_radius_km && e.crowd_boost && distKm(a, e) <= e.crowd_radius_km) add += e.crowd_boost;
+        if (e.crowd_radius_km && e.crowd_boost && inHourWindow(e, h) && distKm(a, e) <= e.crowd_radius_km) add += e.crowd_boost;
     }
     return add;
 }
-function levelFor(a, measured, events) {
-    const m = measured.find(x => x.id === a.id);
+function levelAt(a, measured, events, h) {
+    const m = measured.find(x => x.id === a.id && inHourWindow(x, h));
     const base = m ? m.level : (BASE[a.id] !== undefined ? BASE[a.id] : 0.2);
-    return Math.min(0.95, Math.round((base + eventBoost(a, events)) * 100) / 100);
+    return Math.min(0.95, Math.round((base + eventBoostAt(a, events, h)) * 100) / 100);
+}
+function byHourFor(a, measured, events) {
+    const arr = [];
+    for (let h = 0; h < 24; h++) arr.push(levelAt(a, measured, events, h));
+    return arr;
 }"""
 assert old_crowd_end in cf, "Kod agenta tlumu sie zmienil, popraw dodaj_panel.py"
 cf = cf.replace(old_crowd_end, new_crowd_end)
+cf = cf.replace(
+    "    return [crowded.map(x => ({\n"
+    "        topic: 'smarttour/crowd/alert',\n"
+    "        payload: { from: 'crowd', to: 'monitor', type: 'alert', payload: { alert: 'crowd', id: x.id, level: x.level } }\n"
+    "    }))];",
+    "    return [crowded.map(x => ({\n"
+    "        topic: 'smarttour/crowd/alert',\n"
+    "        payload: { from: 'crowd', to: 'monitor', type: 'alert', payload: { alert: 'crowd', id: x.id, level: x.level, from: x.from || null, to: x.to || null } }\n"
+    "    }))];"
+)
 cf = cf.replace(
     "// Pytanie od Koordynatora: obłożenie i czasy przejść dla podanych atrakcji.\n"
     "const list = msg.payload.payload.attractions;\n"
@@ -300,30 +366,35 @@ cf = cf.replace(
     "    const m = measured.find(x => x.id === a.id);\n"
     "    crowd[a.id] = m ? m.level : (BASE[a.id] !== undefined ? BASE[a.id] : 0.2);\n"
     "}",
-    "// Zdarzenia z promieniem tloku (np. impreza masowa w Srodmiesciu podbija tlok w promieniu 1 km).\n"
+    "// Zdarzenia z promieniem tloku (np. impreza na Dlugim Targu, opcjonalnie w godzinach from-to).\n"
     "if (msg.topic === 'smarttour/src/events') {\n"
     "    context.set('events', msg.payload);\n"
     "    const last = context.get('last_list') || [];\n"
     "    const measured = context.get('measured') || [];\n"
+    "    const z = msg.payload.find(e => e.crowd_radius_km);\n"
     "    const hit = [];\n"
-    "    for (const a of last) {\n"
-    "        if (eventBoost(a, msg.payload) > 0 && levelFor(a, measured, msg.payload) >= CROWD_LIMIT) hit.push(a.id);\n"
+    "    if (z) {\n"
+    "        const testH = z.from ? Number(z.from.slice(0, 2)) : 12;\n"
+    "        for (const a of last) {\n"
+    "            if (eventBoostAt(a, msg.payload, testH) > 0 && levelAt(a, measured, msg.payload, testH) >= CROWD_LIMIT) hit.push(a.id);\n"
+    "        }\n"
     "    }\n"
     "    node.status({ text: hit.length ? 'strefa tłoku: ' + hit.length + ' atrakcji' : 'tłok: 0' });\n"
     "    if (!hit.length) return null;\n"
-    "    const z = msg.payload.find(e => e.crowd_radius_km) || { name: 'strefa tłoku' };\n"
-    "    return { topic: 'smarttour/crowd/alert', payload: { from: 'crowd', to: 'monitor', type: 'alert', payload: { alert: 'crowd_zone', name: z.name, ids: hit } } };\n"
+    "    return { topic: 'smarttour/crowd/alert', payload: { from: 'crowd', to: 'monitor', type: 'alert', payload: { alert: 'crowd_zone', name: z.name, ids: hit, from: z.from || null, to: z.to || null } } };\n"
     "}\n\n"
-    "// Pytanie od Koordynatora: obłożenie i czasy przejść dla podanych atrakcji.\n"
+    "// Pytanie od Koordynatora: obłożenie (per godzina) i czasy przejść dla podanych atrakcji.\n"
     "const list = msg.payload.payload.attractions;\n"
     "const mode = msg.payload.payload.transport || 'car';\n"
     "context.set('last_list', list);\n"
     "const measured = context.get('measured') || [];\n"
     "const events = context.get('events') || [];\n"
     "const crowd = {};\n"
+    "const crowdByHour = {};\n"
     "const dist_start = {};\n"
     "for (const a of list) {\n"
-    "    crowd[a.id] = levelFor(a, measured, events);\n"
+    "    crowdByHour[a.id] = byHourFor(a, measured, events);\n"
+    "    crowd[a.id] = Math.max(...crowdByHour[a.id]);\n"
     "    dist_start[a.id] = Math.round(distKm(START_PT, a) * 1.3 * 10) / 10;\n"
     "}"
 )
@@ -362,10 +433,18 @@ cf = cf.replace(
     "}\n"
     "return {\n"
     "    topic: 'smarttour/agent/crowd/res',\n"
-    "    payload: { from: 'crowd', to: 'coordinator', type: 'response', correlation_id: msg.payload.correlation_id, payload: { crowd: crowd, travel: travel, dist_start: dist_start } }\n"
+    "    payload: { from: 'crowd', to: 'coordinator', type: 'response', correlation_id: msg.payload.correlation_id, payload: { crowd: crowd, crowdByHour: crowdByHour, travel: travel, dist_start: dist_start } }\n"
     "};"
 )
 crowd["func"] = cf
+
+# ---------- 1c2. Rekomendacje korzystaja z godzinowego tloku crowdByHour ----------
+rec = next(n for n in flows if n.get("name") == "agent rekomendacji")
+rec["func"] = rec["func"].replace(
+    "let score = pref * weather * (1 - p.crowd[a.id]);",
+    "const cr = (p.crowdByHour && p.crowdByHour[a.id]) ? p.crowdByHour[a.id][h] : p.crowd[a.id];\n"
+    "        let score = pref * weather * (1 - cr);"
+)
 
 # ---------- 1d. Zasieg i kara startowa w Planowaniu (zeby pierwszy punkt nie byl 7 km dalej w trybie pieszym) ----------
 planner = next(n for n in flows if n.get("name") == "agent planowania")
@@ -375,6 +454,7 @@ pf = pf.replace(
     "const MIN_SCORE = 0.15;\n"
     "const mode = p.transport || 'car';\n"
     "const wantLunch = p.want_lunch !== false;\n"
+    "const lunchMin = (Number.isFinite(Number(p.lunch_hour)) ? Number(p.lunch_hour) : 13) * 60;\n"
     "const MAX_KM = mode === 'walk' ? 3.0 : (mode === 'bike' ? 8.5 : 999);"
 )
 pf = pf.replace(
@@ -382,14 +462,18 @@ pf = pf.replace(
     "        const start = t + walk;",
     "        if (p.dist_start && p.dist_start[a.id] > MAX_KM) continue;\n"
     "        const hasRestaurant = items.some(x => info[x.id] && info[x.id].subtype === 'restaurant');\n"
+    "        const snackCount = items.filter(x => info[x.id] && info[x.id].subtype === 'snack').length;\n"
+    "        // Zakaz 2 miejsc gastronomicznych pod rzad (kawiarnia -> bar itp.) + limit max 2 przekasek/barow dziennie\n"
+    "        if (prev && info[prev] && info[prev].type === 'gastronomia' && a.type === 'gastronomia') continue;\n"
+    "        if (a.subtype === 'snack' && snackCount >= 2) continue;\n"
     "        const startWalk = !prev && p.travel._start && p.travel._start[a.id] !== undefined ? p.travel._start[a.id] : 0;\n"
     "        const walk = prev && p.travel[prev] && p.travel[prev][a.id] !== undefined ? p.travel[prev][a.id] : (prev ? 15 : startWalk);\n"
     "        const start = prev ? t + walk : t;\n"
-    "        if (a.subtype === 'restaurant' && (!wantLunch || hasRestaurant || start < 720 || start >= 960)) continue;"
+    "        if (a.subtype === 'restaurant' && (!wantLunch || hasRestaurant || Math.abs(start - lunchMin) > 90)) continue;"
 )
 pf = pf.replace(
     "        const value = score - walk / 100;",
-    "        const lunchBonus = (a.subtype === 'restaurant' && wantLunch && !hasRestaurant && start >= 720 && start < 900) ? 0.25 : 0;\n"
+    "        const lunchBonus = (a.subtype === 'restaurant' && wantLunch && !hasRestaurant && Math.abs(start - lunchMin) <= 90) ? 0.28 : 0;\n"
     "        const value = score + lunchBonus - walk / 100;"
 )
 pf = pf.replace(
@@ -398,20 +482,59 @@ pf = pf.replace(
 )
 planner["func"] = pf
 
-# ---------- 1e. Zbiorczy alert strefy tloku w Monitorze (1 przeplanowanie zamiast N osobnych) ----------
+# ---------- 1e. Monitor: horyzont <= 2h dla biezacego tloku + okna od-do + zbiorczy crowd_zone ----------
 mon = next(n for n in flows if n.get("name") == "agent monitorujący")
 mf = mon["func"]
 mf = mf.replace(
-    "else if (a.alert === 'crowd' || a.alert === 'closed') {",
-    "else if (a.alert === 'crowd_zone') {\n"
-    "    affected = plan.items.filter(x => (a.ids || []).includes(x.id));\n"
+    "if (msg.topic === 'smarttour/user/u1/plan') {\n"
+    "    if (!msg.retain) context.set('plan', msg.payload.payload);   // stary plan zapamiętany przez broker pomijamy\n"
+    "    return null;\n"
+    "}",
+    "if (msg.topic.endsWith('/clock')) {\n"
+    "    context.set('now', msg.payload.payload.now);\n"
+    "    return null;\n"
+    "}\n"
+    "if (msg.topic === 'smarttour/user/u1/plan') {\n"
+    "    if (!msg.retain) {\n"
+    "        context.set('plan', msg.payload.payload);\n"
+    "        if (msg.payload.payload && msg.payload.payload.now) context.set('now', msg.payload.payload.now);\n"
+    "    }\n"
+    "    return null;\n"
+    "}"
+)
+mf = mf.replace(
+    "else if (a.alert === 'crowd' || a.alert === 'closed') {\n"
+    "    // tłok albo zamknięcie: dotyczy jednej atrakcji, jeśli jest w planie\n"
+    "    affected = plan.items.filter(x => x.id === a.id);\n"
     "    replan = affected.length > 0;\n"
     "    if (replan) {\n"
     "        from = affected[0].start;\n"
-    "        text = 'Strefa tłoku (' + a.name + ').';\n"
+    "        text = (a.alert === 'crowd' ? 'Duży tłok: ' : 'Zamknięte: ') + affected[0].name + '.';\n"
+    "    }\n"
+    "}",
+    "else if (a.alert === 'crowd_zone' || a.alert === 'crowd') {\n"
+    "    const nowMin = toMin(context.get('now') || plan.from || '10:00');\n"
+    "    const ids = a.alert === 'crowd_zone' ? (a.ids || []) : [a.id];\n"
+    "    affected = plan.items.filter(x => {\n"
+    "        if (!ids.includes(x.id)) return false;\n"
+    "        if (a.from && a.to) return toMin(x.end) > toMin(a.from) && toMin(x.start) < toMin(a.to);\n"
+    "        // Tlok biezacy (bez godzin): reagujemy tylko gdy punkt jest w ciagu <= 2h od Teraz\n"
+    "        return toMin(x.end) > nowMin && toMin(x.start) <= nowMin + 120;\n"
+    "    });\n"
+    "    replan = affected.length > 0;\n"
+    "    if (replan) {\n"
+    "        from = affected[0].start;\n"
+    "        text = a.alert === 'crowd_zone' ? ('Strefa tłoku (' + a.name + ').') : ('Duży tłok: ' + affected[0].name + '.');\n"
     "    }\n"
     "}\n"
-    "else if (a.alert === 'crowd' || a.alert === 'closed') {"
+    "else if (a.alert === 'closed') {\n"
+    "    affected = plan.items.filter(x => x.id === a.id);\n"
+    "    replan = affected.length > 0;\n"
+    "    if (replan) {\n"
+    "        from = affected[0].start;\n"
+    "        text = 'Zamknięte: ' + affected[0].name + '.';\n"
+    "    }\n"
+    "}"
 )
 mon["func"] = mf
 
@@ -452,7 +575,7 @@ nodes = [
              "    const tr = ['walk', 'bike', 'car'].includes(c.transport) ? c.transport : 'car';\n"
              "    const hh = s => typeof s === 'string' && /^\\d{2}:\\d{2}$/.test(s) ? s : null;\n"
              "    node.status({ text: 'plan: ' + prof + ' (' + tr + ')' });\n"
-             "    return [{ payload: { profile: prof, weights: c.weights || null, transport: tr, from: hh(c.from) || '10:00', to: hh(c.to) || '18:00', want_lunch: c.want_lunch !== false, now: hh(c.now) || hh(c.from) || '10:00' } }, null, null];\n"
+             "    return [{ payload: { profile: prof, weights: c.weights || null, transport: tr, from: hh(c.from) || '10:00', to: hh(c.to) || '18:00', want_lunch: c.want_lunch !== false, lunch_hour: Number(c.lunch_hour) || 13, now: hh(c.now) || hh(c.from) || '10:00' } }, null, null];\n"
              "}\n"
              "if (c.cmd === 'clock' && typeof c.now === 'string' && /^\\d{2}:\\d{2}$/.test(c.now)) {\n"
              "    node.status({ text: 'zegar: ' + c.now });\n"
@@ -463,12 +586,21 @@ nodes = [
              "    node.status({ text: tag });\n"
              "    return [null, { payload: tag }, null];\n"
              "}\n"
+             "if (c.cmd === 'zone' && Number.isFinite(Number(c.lat)) && Number.isFinite(Number(c.lon))) {\n"
+             "    const nm = String(c.name || 'Impreza').replace(/:/g, ' ').slice(0, 40);\n"
+             "    const fh = c.fromH !== undefined && c.fromH !== '' ? Number(c.fromH) : 'all';\n"
+             "    const th = c.toH !== undefined && c.toH !== '' ? Number(c.toH) : 'all';\n"
+             "    const tag = 'zone:' + Number(c.lat) + ':' + Number(c.lon) + ':' + (Number(c.radiusKm) || 0.35) + ':' + fh + ':' + th + ':' + nm;\n"
+             "    node.status({ text: 'strefa: ' + nm });\n"
+             "    return [null, { payload: tag }, null];\n"
+             "}\n"
              "if (c.cmd === 'sim' && SCENARIOS.includes(c.scenario)) {\n"
              "    node.status({ text: 'scenariusz: ' + c.scenario });\n"
              "    return [null, { payload: c.scenario }, null];\n"
              "}\n"
              "if ((c.cmd === 'crowd' || c.cmd === 'close') && typeof c.id === 'string' && /^[a-z0-9_]+$/.test(c.id)) {\n"
-             "    const tag = c.cmd + ':' + c.id;\n"
+             "    const extra = (c.cmd === 'crowd' && c.fromH !== undefined && c.toH !== undefined && c.fromH !== '') ? (':' + Number(c.fromH) + ':' + Number(c.toH)) : '';\n"
+             "    const tag = c.cmd + ':' + c.id + extra;\n"
              "    node.status({ text: 'mapa: ' + tag });\n"
              "    return [null, { payload: tag }, null];\n"
              "}\n"
@@ -545,10 +677,13 @@ nodes = [
     {"id": "st_crowd_in_ev", "type": "mqtt in", "z": "st_tab047", "name": "", "topic": "smarttour/src/events",
      "qos": "1", "datatype": "json", "broker": "st_broker", "nl": False, "rap": True, "rh": 0, "inputs": 0,
      "x": 240, "y": 200, "wires": [["st_fn049"]]},
-    # Zegar reczny (+1h): Koordynator slucha smarttour/user/+/clock
+    # Zegar reczny (+30m / +1h): Koordynator i Monitor sluchaja smarttour/user/+/clock
     {"id": "st_koord_in_clk", "type": "mqtt in", "z": "st_tab026", "name": "", "topic": "smarttour/user/+/clock",
      "qos": "1", "datatype": "json", "broker": "st_broker", "nl": False, "rap": True, "rh": 0, "inputs": 0,
      "x": 200, "y": 240, "wires": [["st_fn027"]]},
+    {"id": "st_mon_in_clk", "type": "mqtt in", "z": "st_tab060", "name": "", "topic": "smarttour/user/+/clock",
+     "qos": "1", "datatype": "json", "broker": "st_broker", "nl": False, "rap": True, "rh": 0, "inputs": 0,
+     "x": 200, "y": 200, "wires": [["st_fn062"]]},
 ]
 
 ui_ids = {n["id"] for n in nodes}
