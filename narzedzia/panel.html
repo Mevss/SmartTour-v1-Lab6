@@ -59,6 +59,7 @@
   .item .time { font-variant-numeric: tabular-nums; font-weight: 600; }
   .item .name { font-size: 16px; }
   .item .meta { font-size: 12px; color: var(--szary); margin-top: 2px; }
+  .item .why { font-size: 11.5px; color: #334155; background: #f8fafc; border-radius: 6px; padding: 3px 7px; margin-top: 5px; display: inline-block; font-family: Consolas, monospace; }
   .badge { font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 10px; text-transform: uppercase; letter-spacing: .04em; }
   .b-new { background: var(--decyzje-bg); color: #166534; }
   .b-keep { background: var(--otoczenie-bg); color: var(--szary); }
@@ -392,8 +393,17 @@ function renderPlan() {
   renderMetrics();
 }
 function item(x, cls, badge) {
+  let whyHtml = '';
+  if (x.why) {
+    const w = x.why;
+    const walkTxt = w.walk > 0 ? ' · dojście ' + w.walk + ' min' : '';
+    const formula = w.beach
+      ? 'ocena ' + w.score.toFixed(2) + ' (idealna pogoda plażowa)'
+      : 'ocena ' + w.score.toFixed(2) + ' = profil ' + w.pref.toFixed(2) + ' × pogoda ' + w.weather.toFixed(2) + ' × (1−tłok ' + w.crowd.toFixed(2) + ')';
+    whyHtml = '<div class="why">' + formula + walkTxt + '</div>';
+  }
   return '<div class="item ' + cls + '"><div class="time">' + x.start + '-' + x.end + '</div><div><div class="name">' + esc(x.name) +
-    '</div><div class="meta">' + (x.indoor ? '🏛️ pod dachem' : '🌳 plener') + ' &middot; ' + (TYPES[x.type] || x.type) + '</div></div>' + badge + '</div>';
+    '</div><div class="meta">' + (x.indoor ? '🏛️ pod dachem' : '🌳 plener') + ' &middot; ' + (TYPES[x.type] || x.type) + '</div>' + whyHtml + '</div>' + badge + '</div>';
 }
 function renderMetrics() {
   const m = plan.metrics;

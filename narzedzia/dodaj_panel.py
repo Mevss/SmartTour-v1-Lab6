@@ -22,9 +22,30 @@ old_plan = "const plan = { profile: p.profile.profile, weights: p.profile.weight
 new_plan = """// Metryki planu (pod porownanie wariantu A z B) + wspolrzedne lat/lon pod mape w panelu.
         const byId = {};
         p.attractions.attractions.forEach(a => byId[a.id] = a);
-        const items = p.planner.items.map(x => {
+        const rankById = {};
+        p.recommend.ranking.forEach(r => rankById[r.id] = r);
+        const items = p.planner.items.map((x, idx) => {
             const a = byId[x.id];
-            return a ? Object.assign({}, x, { lat: a.lat, lon: a.lon }) : x;
+            const r = rankById[x.id];
+            const prev = p.planner.items[idx - 1];
+            const walk = prev && p.crowd.travel[prev.id] && p.crowd.travel[prev.id][x.id] !== undefined
+                ? p.crowd.travel[prev.id][x.id] : (prev ? toMin(x.start) - toMin(prev.end) : 0);
+            let score = r ? 1 : 0, wMin = x.indoor ? 0.8 : 1, isBeach = false;
+            const sMin = toMin(x.start), eMin = toMin(x.end);
+            for (let h = Math.floor(sMin / 60); h * 60 < eMin; h++) {
+                if (r) score = Math.min(score, r.byHour[h]);
+                if (!x.indoor) wMin = Math.min(wMin, p.weather.outdoor_comfort[h]);
+                if (x.type === 'plaza' && p.weather.beach[h]) isBeach = true;
+            }
+            const why = {
+                score: Math.round(score * 100) / 100,
+                pref: p.profile.weights[x.type] || 0.3,
+                weather: Math.round(wMin * 100) / 100,
+                crowd: p.crowd.crowd[x.id] !== undefined ? p.crowd.crowd[x.id] : 0.2,
+                walk: walk,
+                beach: isBeach
+            };
+            return Object.assign({}, x, a ? { lat: a.lat, lon: a.lon } : {}, { why: why });
         });
         const catalog = p.attractions.attractions.map(a => ({
             id: a.id, name: a.name, type: a.type, indoor: a.indoor, lat: a.lat, lon: a.lon
