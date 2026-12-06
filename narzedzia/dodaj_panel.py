@@ -63,6 +63,33 @@ node.status({ text: 'ostatnio: ' + msg.payload });"""
 assert old_sim_end in sf, "Kod Symulatora sie zmienil, popraw dodaj_panel.py"
 sim["func"] = sf.replace(old_sim_end, new_sim_end)
 
+# ---------- 1c. Rozszerzenie katalogu atrakcji Gdanska (z 10 do 18 realnych miejsc) ----------
+atr = next(n for n in flows if n.get("name") == "agent atrakcji")
+af = atr["func"]
+old_atr_end = "    { id: 'muzeum_narodowe', name: 'Muzeum Narodowe', type: 'sztuka', indoor: true, open: '10:00', close: '17:00', visit_min: 90, lat: 54.3443, lon: 18.6468 }\n];"
+new_atr_end = """    { id: 'muzeum_narodowe', name: 'Muzeum Narodowe', type: 'sztuka', indoor: true, open: '10:00', close: '17:00', visit_min: 90, lat: 54.3443, lon: 18.6468 },
+    { id: 'hevelianum', name: 'Hevelianum (Góra Gradowa)', type: 'rozrywka', indoor: true, open: '10:00', close: '18:00', visit_min: 75, lat: 54.3578, lon: 18.6416 },
+    { id: 'muzeum_bursztynu', name: 'Muzeum Bursztynu (Wielki Młyn)', type: 'sztuka', indoor: true, open: '10:00', close: '18:00', visit_min: 60, lat: 54.3547, lon: 18.6502 },
+    { id: 'katedra_oliwska', name: 'Katedra Oliwska', type: 'historia', indoor: true, open: '09:00', close: '17:30', visit_min: 45, lat: 54.4112, lon: 18.5590 },
+    { id: 'zoo_oliwa', name: 'Gdański Ogród Zoologiczny', type: 'natura', indoor: false, open: '09:00', close: '17:00', visit_min: 120, lat: 54.4126, lon: 18.5326 },
+    { id: 'plaza_stogi', name: 'Plaża Stogi', type: 'plaza', indoor: false, open: '00:00', close: '23:59', visit_min: 90, lat: 54.3775, lon: 18.7235 },
+    { id: 'stocznia_100cznia', name: '100cznia (Stocznia)', type: 'gastronomia', indoor: false, open: '11:00', close: '22:00', visit_min: 60, lat: 54.3652, lon: 18.6484 },
+    { id: 'ambersky', name: 'Koło widokowe AmberSky', type: 'rozrywka', indoor: false, open: '10:00', close: '21:00', visit_min: 30, lat: 54.3519, lon: 18.6597 },
+    { id: 'dwor_artusa', name: 'Dwór Artusa', type: 'sztuka', indoor: true, open: '10:00', close: '18:00', visit_min: 45, lat: 54.3489, lon: 18.6535 }
+];"""
+assert old_atr_end in af, "Kod agenta atrakcji sie zmienil, popraw dodaj_panel.py"
+atr["func"] = af.replace(old_atr_end, new_atr_end)
+
+crowd = next(n for n in flows if n.get("name") == "agent tłumu i transportu")
+cf = crowd["func"]
+old_crowd_end = "    plaza_brzezno: 0.3, park_oliwski: 0.1, hala_targowa: 0.3, muzeum_narodowe: 0.1\n};"
+new_crowd_end = """    plaza_brzezno: 0.3, park_oliwski: 0.1, hala_targowa: 0.3, muzeum_narodowe: 0.1,
+    hevelianum: 0.3, muzeum_bursztynu: 0.3, katedra_oliwska: 0.25, zoo_oliwa: 0.35,
+    plaza_stogi: 0.2, stocznia_100cznia: 0.35, ambersky: 0.4, dwor_artusa: 0.25
+};"""
+assert old_crowd_end in cf, "Kod agenta tlumu sie zmienil, popraw dodaj_panel.py"
+crowd["func"] = cf.replace(old_crowd_end, new_crowd_end)
+
 # ---------- 2. Zakladka Panel (UI) ----------
 TAB = "st_ui_tab"
 nodes = [
