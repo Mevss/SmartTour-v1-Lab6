@@ -174,7 +174,8 @@ const SCENARIOS = [
   ['plaza', '🏖️ Pogoda plażowa od 13:00'],
   ['tlok', '👥 Tłok w Hali Targowej'],
   ['zamkniecie', '🚧 Zamknięty Żuraw'],
-  ['festiwal', '🎵 Festiwal 14:00-18:00']
+  ['festiwal', '🎵 Festiwal 14:00-18:00'],
+  ['impreza', '🏟️ Impreza w Śródmieściu (tłok 1 km)']
 ];
 const NAMES = { user: 'Użytkownik', simulator: 'Symulator', coordinator: 'Koordynator', monitor: 'Monitor', profile: 'Profil',
   weather: 'Pogoda', attractions: 'Atrakcje', crowd: 'Tłum', recommend: 'Rekomendacje', planner: 'Planowanie' };
@@ -189,6 +190,7 @@ let profile = 'rodzina';
 let plan = null, prevPlan = null;
 let replanSeen = false;      // czy od ostatniego planu przyszlo zadanie replan od Monitora
 let badWindows = [];         // okna zlej pogody z alertow (do zakreskowania na osi)
+let crowdZones = [];         // strefy tloku z wydarzen (do narysowania czerwonego okregu na mapie)
 let count = 0;
 let alertTimer = null;
 let ws;
@@ -253,6 +255,13 @@ function renderMap(diff) {
   if (!plan) { map.setView([54.372, 18.635], 12); return; }
   const inPlan = new Set(plan.items.map(x => x.id));
   const bounds = [];
+  // Strefy tloku od duzych wydarzen (czerwony okrag promienia crowd_radius_km)
+  crowdZones.forEach(z => {
+    L.circle([z.lat, z.lon], {
+      radius: z.crowd_radius_km * 1000, color: '#dc2626', weight: 2,
+      fillColor: '#ef4444', fillOpacity: 0.16, dashArray: '6 4'
+    }).bindPopup('<b>' + esc(z.name) + '</b><br>Strefa tłoku: promień ' + z.crowd_radius_km + ' km (+' + Math.round(z.crowd_boost * 100) + '% obłożenia)').addTo(mapLayer);
+  });
   // Pozostale atrakcje z katalogu jako dyskretne szare kropki (tez klikalne!)
   (plan.catalog || []).filter(a => !inPlan.has(a.id) && a.lat && a.lon).forEach(a => {
     L.marker([a.lat, a.lon], { icon: pinIcon('cat', '') }).bindPopup(popupHtml(a, 'poza planem')).addTo(mapLayer);
@@ -302,7 +311,7 @@ $('btnOpenMeteo').onclick = () => {
   send({ cmd: 'openmeteo' });
 };
 $('btnReset').onclick = () => {
-  markScenario(null); badWindows = []; plan = null; prevPlan = null; replanSeen = false;
+  markScenario(null); badWindows = []; crowdZones = []; plan = null; prevPlan = null; replanSeen = false;
   renderPlan(); setBanner('', 'czekam', 'Pogodnie, bez zdarzeń. Kliknij „Zaplanuj dzień”.');
   send({ cmd: 'sim', scenario: 'reset' });
 };
@@ -327,6 +336,10 @@ function onMqtt(m) {
   addLog(from, to, type, d.correlation_id, details(m, d, isSrc), type);
 
   if (type === 'alert') onAlert(d.payload);
+  if (m.topic === 'smarttour/src/events' && Array.isArray(d)) {
+    crowdZones = d.filter(e => e.crowd_radius_km && e.lat && e.lon);
+    renderMap(replanSeen && prevPlan);
+  }
   if (type === 'replan') { replanSeen = true; clearTimeout(alertTimer); }
   if (m.topic.endsWith('/plan')) { prevPlan = plan; plan = d.payload; renderPlan(); }
   if (m.topic.endsWith('/notify')) setBanner(replanSeen ? 'replan' : 'ready', replanSeen ? 'przeplanowanie (Monitor)' : 'nowy plan', d.payload.text);

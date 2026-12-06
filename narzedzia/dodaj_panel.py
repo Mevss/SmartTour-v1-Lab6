@@ -75,7 +75,12 @@ koord["func"] = f.replace(old_run, new_run).replace(old_plan, new_plan)
 sim = by_id["st_fn013"] if "st_fn013" in by_id else next(n for n in flows if n.get("name") == "scenariusz")
 sf = sim["func"]
 old_sim_end = "node.status({ text: 'ostatnio: ' + msg.payload });"
-new_sim_end = """if (typeof msg.payload === 'string' && msg.payload.startsWith('crowd:')) {
+new_sim_end = """if (msg.payload === 'impreza') {
+    send('events', [{
+        id: 'impreza_centrum', name: 'Impreza masowa w Śródmieściu', crowd_only: true,
+        crowd_radius_km: 1.0, crowd_boost: 0.65, lat: 54.3510, lon: 18.6540
+    }]);
+} else if (typeof msg.payload === 'string' && msg.payload.startsWith('crowd:')) {
     send('crowd', [{ id: msg.payload.slice(6), level: 0.95 }]);
 } else if (typeof msg.payload === 'string' && msg.payload.startsWith('close:')) {
     send('closures', [msg.payload.slice(6)]);
@@ -99,7 +104,16 @@ new_atr_end = """    { id: 'muzeum_narodowe', name: 'Muzeum Narodowe', type: 'sz
     { id: 'dwor_artusa', name: 'Dwór Artusa', type: 'sztuka', indoor: true, open: '10:00', close: '18:00', visit_min: 45, lat: 54.3489, lon: 18.6535 }
 ];"""
 assert old_atr_end in af, "Kod agenta atrakcji sie zmienil, popraw dodaj_panel.py"
-atr["func"] = af.replace(old_atr_end, new_atr_end)
+af = af.replace(old_atr_end, new_atr_end)
+af = af.replace(
+    "return [msg.payload.map(e => alertMsg({ alert: 'event', id: e.id, name: e.name, type: e.type, from: e.open, to: e.close }))];",
+    "return [msg.payload.filter(e => !e.crowd_only).map(e => alertMsg({ alert: 'event', id: e.id, name: e.name, type: e.type, from: e.open, to: e.close }))];"
+)
+af = af.replace(
+    "const open = ATTRACTIONS.concat(events).filter(a =>\n    !closed.includes(a.id) && toMin(a.open) < toMin(w.to) && toMin(a.close) > toMin(w.from));",
+    "const open = ATTRACTIONS.concat(events.filter(e => !e.crowd_only)).filter(a =>\n    !closed.includes(a.id) && toMin(a.open) < toMin(w.to) && toMin(a.close) > toMin(w.from));"
+)
+atr["func"] = af
 
 crowd = next(n for n in flows if n.get("name") == "agent tłumu i transportu")
 cf = crowd["func"]
@@ -107,9 +121,60 @@ old_crowd_end = "    plaza_brzezno: 0.3, park_oliwski: 0.1, hala_targowa: 0.3, m
 new_crowd_end = """    plaza_brzezno: 0.3, park_oliwski: 0.1, hala_targowa: 0.3, muzeum_narodowe: 0.1,
     hevelianum: 0.3, muzeum_bursztynu: 0.3, katedra_oliwska: 0.25, zoo_oliwa: 0.35,
     plaza_stogi: 0.2, stocznia_100cznia: 0.35, ambersky: 0.4, dwor_artusa: 0.25
-};"""
+};
+function distKm(a, b) {
+    const dx = (a.lon - b.lon) * 65, dy = (a.lat - b.lat) * 111;
+    return Math.sqrt(dx * dx + dy * dy);
+}
+function eventBoost(a, events) {
+    let add = 0;
+    for (const e of events) {
+        if (e.crowd_radius_km && e.crowd_boost && distKm(a, e) <= e.crowd_radius_km) add += e.crowd_boost;
+    }
+    return add;
+}
+function levelFor(a, measured, events) {
+    const m = measured.find(x => x.id === a.id);
+    const base = m ? m.level : (BASE[a.id] !== undefined ? BASE[a.id] : 0.2);
+    return Math.min(0.95, Math.round((base + eventBoost(a, events)) * 100) / 100);
+}"""
 assert old_crowd_end in cf, "Kod agenta tlumu sie zmienil, popraw dodaj_panel.py"
-crowd["func"] = cf.replace(old_crowd_end, new_crowd_end)
+cf = cf.replace(old_crowd_end, new_crowd_end)
+cf = cf.replace(
+    "// Pytanie od Koordynatora: obłożenie i czasy przejść dla podanych atrakcji.\n"
+    "const list = msg.payload.payload.attractions;\n"
+    "const measured = context.get('measured') || [];\n"
+    "const crowd = {};\n"
+    "for (const a of list) {\n"
+    "    const m = measured.find(x => x.id === a.id);\n"
+    "    crowd[a.id] = m ? m.level : (BASE[a.id] !== undefined ? BASE[a.id] : 0.2);\n"
+    "}",
+    "// Zdarzenia z promieniem tloku (np. impreza masowa w Srodmiesciu podbija tlok w promieniu 1 km).\n"
+    "if (msg.topic === 'smarttour/src/events') {\n"
+    "    context.set('events', msg.payload);\n"
+    "    const last = context.get('last_list') || [];\n"
+    "    const measured = context.get('measured') || [];\n"
+    "    const alerts = [];\n"
+    "    for (const a of last) {\n"
+    "        const boost = eventBoost(a, msg.payload);\n"
+    "        if (boost <= 0) continue;\n"
+    "        const lvl = levelFor(a, measured, msg.payload);\n"
+    "        if (lvl >= CROWD_LIMIT) {\n"
+    "            alerts.push({ topic: 'smarttour/crowd/alert', payload: { from: 'crowd', to: 'monitor', type: 'alert', payload: { alert: 'crowd', id: a.id, level: lvl } } });\n"
+    "        }\n"
+    "    }\n"
+    "    node.status({ text: alerts.length ? 'strefa tłoku: ' + alerts.length + ' atrakcji' : 'tłok: 0' });\n"
+    "    return [alerts];\n"
+    "}\n\n"
+    "// Pytanie od Koordynatora: obłożenie i czasy przejść dla podanych atrakcji.\n"
+    "const list = msg.payload.payload.attractions;\n"
+    "context.set('last_list', list);\n"
+    "const measured = context.get('measured') || [];\n"
+    "const events = context.get('events') || [];\n"
+    "const crowd = {};\n"
+    "for (const a of list) crowd[a.id] = levelFor(a, measured, events);"
+)
+crowd["func"] = cf
 
 # ---------- 2. Zakladka Panel (UI) ----------
 TAB = "st_ui_tab"
@@ -140,7 +205,7 @@ nodes = [
      "initialize": "", "finalize": "", "libs": [],
      "func": "// Komenda ze strony: { cmd: 'plan', profile }, { cmd: 'sim', scenario }, { cmd: 'crowd'|'close', id } albo { cmd: 'openmeteo' }.\n"
              "// Wyjscie 1 -> Uzytkownik, wyjscie 2 -> Symulator, wyjscie 3 -> Open-Meteo (prawdziwe API).\n"
-             "const SCENARIOS = ['reset', 'deszcz', 'upal', 'smog', 'wiatr', 'plaza', 'tlok', 'zamkniecie', 'festiwal'];\n"
+             "const SCENARIOS = ['reset', 'deszcz', 'upal', 'smog', 'wiatr', 'plaza', 'tlok', 'zamkniecie', 'festiwal', 'impreza'];\n"
              "let c;\n"
              "try { c = JSON.parse(msg.payload); } catch (e) { return null; }\n"
              "if (c.cmd === 'plan' && ['rodzina', 'para'].includes(c.profile)) {\n"
@@ -224,6 +289,11 @@ nodes = [
      "x": 380, "y": 340, "wires": [["st_ui_wsout"]]},
     {"id": "st_ui_wsout", "type": "websocket out", "z": TAB, "name": "do panelu", "server": "st_ui_wsl", "client": "",
      "x": 580, "y": 340, "wires": []},
+
+    # Sprzezenie przestrzenne: agent Tlum i Transport slucha tez smarttour/src/events (bez laczenia z agentem Atrakcje)
+    {"id": "st_crowd_in_ev", "type": "mqtt in", "z": "st_tab047", "name": "", "topic": "smarttour/src/events",
+     "qos": "1", "datatype": "json", "broker": "st_broker", "nl": False, "rap": True, "rh": 0, "inputs": 0,
+     "x": 240, "y": 200, "wires": [["st_fn049"]]},
 ]
 
 ui_ids = {n["id"] for n in nodes}
