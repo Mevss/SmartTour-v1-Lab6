@@ -28,7 +28,7 @@ Pelny skrypt mowiony do czytania (w stylu `Prezentacja 1.md`) jest obok w `Scena
 ## Podzial (3 osoby x 3 slajdy)
 - **Osoba 1 (slajdy 1-3, ~3:15):** cel i zakres skonczonej Czesci 1, architektura 3-warstwowa (8 agentow + cienki UI + 3 API), kontrakt MQTT i wzorce komunikacji.
 - **Osoba 2 (slajdy 4-6, ~3:30):** pipeline planowania (15 wiadomosci), proaktywnosc i inteligentny Monitor (horyzont 2h, strefy tloku, brak spamu), logika decyzyjna bez LLM (wzor, zima/nasilenie, reguly domenowe).
-- **Osoba 3 (slajdy 7-9, ~3:15 + demo):** decyzje architektoniczne (Trade-offs), weryfikacja i znane ograniczenia, most do Czesci 2 (LLM) -> przejscie ustne do demo na zywo.
+- **Osoba 3 (slajdy 7-9, ~3:15 + demo):** jak system podejmuje decyzje w praktyce na liczbach (pojedynek 2 miejsc), konkretny slad komunikacji MQTT w trakcie dnia (deszcz o 11:30) oraz porownanie 3 realnych planow dla tej samej pogody -> przejscie ustne do demo na zywo.
 
 ---
 
@@ -59,26 +59,30 @@ Pelny skrypt mowiony do czytania (w stylu `Prezentacja 1.md`) jest obok w `Scena
 ### Slajd 6 - Logika decyzyjna bez LLM (wzor + reguly domenowe)
 - **Cel:** pokazac wytlumaczalnosc decyzji (baseline pod LLM).
 - **Wizualizacja:** 3 bloki (Dane / Rekomendacje / Planowanie):
-  - **Dane:** ciagla skala pogody (mzawka 35% bez alertu vs ulewa 95%; zima 2 C -> 0.50 + kara plazy vs mroz <= -5 C -> alert `cold`); transport (`Pieszo <=3 km`, `Rower <=8.5 km`, `Auto` + bufor `+5 min`).
+  - **Dane:** ciagla skala pogody (mzawka 35% bez alertu vs deszcz/ulewa 85%; zima 2 C -> 0.50 + kara plazy vs mroz <= -5 C -> alert `cold`); transport (`Pieszo <=3 km`, `Rower <=8.5 km`, `Auto` + bufor `+5 min`).
   - **Rekomendacje:** `ocena = waga * pogoda * (1 - tlok[h])` (rozpraszanie ruchu wbudowane we wzor, rozbicie `why` widoczne na kazdej karcie).
-  - **Planowanie:** zachlanny z najgorsza godzina wizyty (`MIN_SCORE = 0.15`) + reguly domenowe: max 1 pelny obiad ok. wybranej godziny (`+-1.5h`), zakaz 2x `gastronomia` pod rzad, max 2 `snack`/bary dziennie.
+  - **Planowanie:** zachlanny z najgorsza godzina wizyty (`MIN_SCORE = 0.15`) + reguly domenowe: max 1 pelny obiad ok. wybranej godziny (`+-1.5h`) + max 1 przekaska/kawiarnia dziennie, nigdy 2x `gastronomia` pod rzad.
 
-### Slajd 7 - Kluczowe decyzje architektoniczne (Trade-offs)
-- **Cel:** obrona wyborow projektowych (sama czysta tabela, bez dolnego paska).
-- **Wizualizacja:** tabela `Obszar | Rozwiazanie | Alternatywa | Uzasadnienie`:
-  - Kontrakt MQTT: wspolna koperta JSON + surowe `src/*` vs rozne formaty / bezposrednie wywolania -> luzne powiazanie i podmiana agentow.
-  - Orkiestracja: staly pipeline vs pelna choreografia -> przewidywalnosc, latwa diagnostyka.
-  - Proaktywnosc: Monitor z horyzontem 2h + ten sam pipeline vs osobny algorytm / Plan B z gory -> mniej kodu, brak spamu.
-  - Planowanie: zachlanny z regulami vs solver TSP/ILP -> kilka-kilkanascie ms, wytlumaczalny baseline.
-  - Czas: reczny zegar `+30m/+1h` vs zegar w czasie rzeczywistym -> pelna kontrola i 100% powtarzalnosci testow.
-  - Dane i UI: 72 realne miejsca wpisane na sztywno (hardcoded) + Open-Meteo + cienki panel HTML (Leaflet/OSRM z fallbackiem) vs dane z Overpass/GTFS i ciezki dashboard.
-- **Tylko ustnie:** swiadomy koszt (brak globalnej optymalnosci, 1 Koordynator -> skalowanie po `user_id`).
+### Slajd 7 - Jedna decyzja na liczbach (pojedynek 2 miejsc o 14:00)
+- **Cel:** przetlumaczyc wzor ze Slajdu 6 na konkretny, czytelny rachunek (styl `JAK_DZIALA`).
+- **Wizualizacja:** porownanie `Plaza Brzezno` (plener) vs `Muzeum II WS` (pod dachem) o `14:00` w 3 warunkach pogody:
+  - **Slonecznie (`20 C`, `5%` deszczu):** Plaza wygrywa (`0.7 * 0.95 * (1 - 0.25) = 0.50`; w pogodzie plazowej `27 C` dostaje `1.00`) z Muzeum (`0.36`).
+  - **Mzawka (`35%`):** komfort pleneru spada tylko do `0.65`, prog alertu `60%` nieprzekroczony -> **Monitor milczy (`1` wiadomosc), plan bez zmian**.
+  - **Deszcz / Ulewa (`85%`):** komfort pleneru spada do `0.15` -> ocena Plazy spada do **`0.08`** (ponizej `MIN_SCORE = 0.15`) -> **Monitor podmienia punkt na Muzeum (`17` wiadomosci)**, a poranek zostaje zamrozony.
 
-### Slajd 8 - Weryfikacja, metryki i znane ograniczenia
-- **Cel:** pokazac, ze system jest zmierzony i zespol zna jego granice.
-- **Wizualizacja:** zwiezle zestawienie kluczowych testow (Rodzina vs Para, Pieszo vs Auto, Zima 2 C vs Mroz -8 C, Mzawka vs Ulewa, Tlok o 10:00 dla punktu 16:30 vs okno 15-18, Strefa 350 m, Obiad vs bez obiadu) + metryki (`count`, `travel_min`, `indoor/outdoor`, `free_min`, czas `~5-20 ms`) + 4 znane ograniczenia powiedziane wprost (zachlanny nie cofa decyzji, Rower niezalezny od pogody, brak timeoutu w Koordynatorze, bazowy tlok szacowany).
+### Slajd 8 - Z zycia brokera MQTT: typowa reakcja w trakcie dnia (deszcz o 11:30)
+- **Cel:** pokazac prawdziwy slad komunikacji miedzy agentami na najbardziej codziennym scenariuszu.
+- **Wizualizacja:** 5-krokowy przeplyw wiadomosci z realnymi nazwami tematow i skrocona koperta JSON (to samo klikniemy na zywo w `Ruch MQTT`):
+  1. **Zegar `11:30`:** poranny punkt jest juz odbyty -> **zamrozony (`fixed`)**.
+  2. **`smarttour/src/weather`** (surowy JSON): wpada deszcz `85%` od `12:00`.
+  3. **`Pogoda` -> `smarttour/weather/alert`:** `{ from: "weather", to: "monitor", type: "alert", payload: { alert: "rain", from: "12:00", to: "23:00" } }`.
+  4. **`Monitor` -> `smarttour/monitor/replan`:** widzi punkt plenerowy po `12:00`, wysyla prosbe o przeliczenie od `12:00`.
+  5. **`Koordynator` -> `plan` + `notify`:** zostawia punkt sprzed `12:00`, puszcza pipeline `15` wiadomosci dla reszty dnia i aktualizuje plan na mapie.
 
-### Slajd 9 - Most do Czesci 2 (Wariant B - LLM)
-- **Cel:** pokazac, co zostaje nietkniete przy przejsciu na LLM (bez dolnego paska o demo).
-- **Wizualizacja:** "Zostaje bez zmian" (Mosquitto, tematy, koperta, Koordynator, 3 agentow danych, 72 miejsca, Open-Meteo, caly 2-tabowy panel z mapa) vs "Podmieniamy na LLM (LangGraph + Python)" (`Profil`, `Rekomendacje`, `Planowanie`, `Monitor` z fallbackiem do regul A) + kryteria benchmarku A vs B (naruszenia ograniczen, czas przejsc, czas odpowiedzi, koszt, powtarzalnosc, jakosc uzasadnien).
-- **Ustnie:** naturalne przejscie do 3-4 min pokazu na zywo.
+### Slajd 9 - Jeden dzien, 3 rozne plany (jak profil i transport zmieniaja trase)
+- **Cel:** pokazac na realnych wynikach aplikacji, ze 72 miejsca, 6 wag i 3 tryby transportu generuja zupelnie inne dni dla tej samej slonecznej pogody (`20 C`, `10:00-18:00`).
+- **Wizualizacja:** 3 kafelki obok siebie z prawdziwymi trasami z aplikacji:
+  - **`Rodzina · Pieszo` (`<= 3 km`, Srodmiescie):** `7 pkt` (`5` dach / `2` plener, `80 min` przejsc) - Spichlerz Blekitny Baranek, Bastion Zubr, Restauracja Gdanska (obiad), Dom Uphagena, Dlugi Targ, Bazylika Mariacka, Kosciol sw. Katarzyny.
+  - **`Para · Pieszo` (`<= 3 km`, Srodmiescie + Stocznia):** `6 pkt` (`2` dach / `4` plener, `75 min` przejsc) - Filharmonia Baltycka, AmberSky, Restauracja Mercato (obiad), Zuraw M3, Ulica Elektrykow, 100cznia (przekaska).
+  - **`Para · Auto` (bez limitu zasiegu, caly Gdansk):** `7 pkt` (`2` dach / `5` plener, `85 min` przejsc, `0 min` wolnego) - od Srodmiescia i Stoczni az po **Szlak Murali na Zaspie** na koniec dnia.
+- **Ustnie:** naturalne przejscie do 3-4 min pokazu na zywo w przegladarce.

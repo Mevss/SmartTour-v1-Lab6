@@ -175,14 +175,28 @@ System korzysta z **3 darmowych, publicznych API** (zadne nie wymaga rejestracji
 
 *(Dodatkowo Open-Meteo ma tez darmowe API jakosci powietrza `air-quality-api.open-meteo.com` dla PM10; w obecnej wersji w bloku konwersji `pm10` jest ustawiane domyslnie na czyste `25`, zeby wystarczylo jedno szybkie zapytanie HTTP).*
 
-### Co dokladnie dzieje sie, gdy klikniesz "Zastosuj pogode" (np. Deszcz 70%, 12:00-18:00)?
+### Co realistycznie robi kazda opcja pogody w Symulatorze?
+
+Bazowy komfort pod dachem to zawsze **`0.80`**, a dla pleneru agent `Pogoda` wylicza `outdoor_comfort` z prognozy:
+
+| Opcja w Symulatorze | `outdoor_comfort` (plener) | Alert do Monitora? | Realny efekt w planie |
+|---|---|---|---|
+| **Mzawka (`35%`)** | **`0.65`** | **Nie** (prog deszczu `>= 60%`) | Zero przerywania aktualnego planu (cisza, `1` wiad.). Przy nowym `Zaplanuj dzien` wnetrza lekko wygrywaja z plenerem (`0.80` vs `0.65`), ale plener nadal moze wejsc. |
+| **Deszcz / Ulewa (`85%`)** | **`0.15`** | **Tak (`rain`)** | Jesli w tych godzinach masz punkt plenerowy, Monitor przeplanowuje reszte dnia (`17` wiad.) i chowa plan pod dach (punkty wczesniejsze sa zamrozone). Jesli juz jestes pod dachem -> cisza (`2` wiad.). |
+| **Plazowo (`27°C`)** | **`0.95`** + flaga `beach` | **Tak (`beach`)** | Kazda plaza dostaje w `Rekomendacje` maksymalna ocene `1.0`. Jesli w planie nie ma plazy, Monitor przeplanowuje i wrzuca plaze (w zasiegu transportu). |
+| **Upal (`33°C`)** | **`0.25`** | **Tak (`heat`, `>= 30°C`)** | Wyrzuca punkty plenerowe w godzinach upalu pod dach. Gdy w tych godzinach i tak jestes pod dachem -> cisza (`2` wiad.). |
+| **Mroz (`-8°C`)** | **`0.15`** (plaza dodatkowo `x 0.10`) | **Tak (`cold`, `<= -5°C`)** | Monitor przenosi plener pod dach. *(Przy lagodniejszym zimnie z Open-Meteo: `0-4°C` daje `0.50`, `5-10°C` daje `0.70` bez alertu, z kara `x 0.10-0.15` dla plazy).* |
+| **Smog (`PM10 140`)** | **`0.10`** | **Tak (`smog`, `>= 100`)** | Chowa plan pod dach. Poniewaz `0.10 < MIN_SCORE (0.15)`, plener w tych godzinach nie wejdzie nawet przy nowym planowaniu. |
+| **Silny wiatr (`65 km/h`)** | **`0.10`** | **Tak (`wind`, `>= 50 km/h`)** | Jak smog - przenosi plener pod dach i blokuje plaze. |
+
+### Co dokladnie dzieje sie, gdy klikniesz "Zastosuj pogode" (np. Deszcz / Ulewa 85%, 12:00-18:00)?
 1. **Przegladarka (`panel.html`):** wysyla przez WebSocket (`/ws/smarttour`) maly JSON:
-   `{ "cmd": "weather", "field": "rain_probability", "value": 70, "fromH": 12, "toH": 18 }`.
-2. **Node-RED (`Panel (UI)` -> blok `komenda`):** waliduje pole i wysyla na wyjscie nr 2 (przez `link out` -> `link in` w zakladce `Symulator`) napis `'weather:rain_probability:70:12:18'`.
-3. **Zakladka `Symulator` (blok `scenariusz`):** buduje standardowy obiekt prognozy 24h (4 tablice po 24 liczby), wstawia `70` w godzinach `12..17` (poza nimi bazowe `5`) i publikuje go na temat **`smarttour/src/weather`** (z flaga `retain: true`).
+   `{ "cmd": "weather", "field": "rain_probability", "value": 85, "fromH": 12, "toH": 18 }`.
+2. **Node-RED (`Panel (UI)` -> blok `komenda`):** waliduje pole i wysyla na wyjscie nr 2 (przez `link out` -> `link in` w zakladce `Symulator`) napis `'weather:rain_probability:85:12:18'`.
+3. **Zakladka `Symulator` (blok `scenariusz`):** buduje standardowy obiekt prognozy 24h (4 tablice po 24 liczby), wstawia `85` w godzinach `12..17` (poza nimi bazowe `5`) i publikuje go na temat **`smarttour/src/weather`** (z flaga `retain: true`).
 4. **Agent `Pogoda`:** odbiera `smarttour/src/weather`, przelicza 24-elementowe tablice `outdoor_comfort`, `beach` i `cold_beach`, zapisuje je w swoim stanie lokalnym (`context.set('weather', ...)`) i sprawdza progi alertow:
-   - jesli próg jest przekroczony (np. deszcz `70% >= 60%`, upal `>= 30 C`, mroz `<= -5 C`, smog `>= 100`, wiatr `>= 50`) -> wysyla alert na **`smarttour/weather/alert`** do Monitora -> jesli psuje to aktualny plan, Monitor wysyla `replan` i uruchamia sie 17-wiadomosciowy przeplyw.
-   - jesli próg **nie** jest przekroczony (np. `Mzawka 35%` albo `Zimno 2 C`) -> agent **nie wysyla alertu** (konczy sie na 1 wiadomosci `src/weather`), ale nowa prognoza siedzi juz w pamieci agenta `Pogoda` i obnizy oceny pleneru przy kolejnym `Zaplanuj dzien`!
+   - jesli prog jest przekroczony (np. deszcz `85% >= 60%`, upal `>= 30 C`, mroz `<= -5 C`, smog `>= 100`, wiatr `>= 50`) -> wysyla alert na **`smarttour/weather/alert`** do Monitora -> jesli psuje to aktualny plan, Monitor wysyla `replan` i uruchamia sie 17-wiadomosciowy przeplyw.
+   - jesli prog **nie** jest przekroczony (np. `Mzawka 35%` albo `Zimno 2 C`) -> agent **nie wysyla alertu** (konczy sie na 1 wiadomosci `src/weather`), ale nowa prognoza siedzi juz w pamieci agenta `Pogoda` i obnizy oceny pleneru przy kolejnym `Zaplanuj dzien`!
 
 ### Jak dziala polaczenie z Open-Meteo ("Pobierz z Open-Meteo")?
 1. **Przegladarka** wysyla przez WebSocket `{ "cmd": "openmeteo" }`.

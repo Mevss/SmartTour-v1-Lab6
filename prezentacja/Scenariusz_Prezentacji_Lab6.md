@@ -12,14 +12,14 @@ Tekst do prezentacji końcowej Części 1 (Wariant A, bez LLM). Każdy slajd ma 
 | 4 | Orkiestracja: pipeline planowania (15 wiadomości) | 1:10 | 2 |
 | 5 | Proaktywność: Monitor, horyzont 2h i strefy tłoku | 1:20 | 2 |
 | 6 | Logika decyzyjna bez LLM (wzór + reguły) | 1:10 | 2 |
-| 7 | Kluczowe decyzje architektoniczne (Trade-offs) | 1:15 | 3 |
-| 8 | Weryfikacja, metryki i znane ograniczenia | 1:00 | 3 |
-| 9 | Most do Części 2 (Wariant B - LLM) | 0:50 | 3 |
+| 7 | Jedna decyzja na liczbach (pojedynek 2 miejsc) | 1:05 | 3 |
+| 8 | Z życia brokera MQTT: reakcja w trakcie dnia | 1:10 | 3 |
+| 9 | Jeden dzień, 3 różne plany (profil i transport) | 1:00 | 3 |
 
 Każda osoba ma trzy slajdy i swój blok:
 - **Osoba 1 (~3:15):** co powstało, jak system jest zbudowany i jak rozmawia przez MQTT + zewnętrzne API.
 - **Osoba 2 (~3:40):** jak płynie planowanie, jak działa proaktywność bez spamu i jak agenci liczą decyzje.
-- **Osoba 3 (~3:05 + demo):** dlaczego wybraliśmy takie kompromisy, co sprawdziliśmy, jakie są ograniczenia i jak przechodzimy do LLM.
+- **Osoba 3 (~3:15 + demo):** jak system podejmuje decyzję na konkretnych liczbach, jak wygląda prawdziwa komunikacja MQTT w trakcie dnia i jak profil oraz transport zmieniają gotowy plan.
 
 ---
 
@@ -107,53 +107,59 @@ Po drugie: dla dużych imprez masowych agent Tłum podbija obłożenie wszystkic
 
 W Wariancie A każda decyzja jest jawna i policzalna - bez czarnej skrzynki.
 
-Pogoda nie działa zero-jedynkowo. Mżawka 35 procent nie wysyła alertu, tylko lekko obniża ocenę pleneru; ulewa 95 procent wyrzuca plener całkowicie. Podobnie z temperaturą, co ma znaczenie teraz zimą: przy 2 stopniach wnętrza wygrywają, plaża dostaje mocną karę, ale krótki spacer wciąż może wejść. Dopiero silny mróz poniżej minus 5 stopni wysyła alert i przenosi cały plan pod dach.
+Pogoda nie działa zero-jedynkowo. Mżawka 35 procent nie wysyła alertu, tylko lekko obniża ocenę pleneru; deszcz i ulewa 85 procent wyrzucają plener całkowicie. Podobnie z temperaturą, co ma znaczenie teraz zimą: przy 2 stopniach wnętrza wygrywają, plaża dostaje mocną karę, ale krótki spacer wciąż może wejść. Dopiero silny mróz poniżej minus 5 stopni wysyła alert i przenosi cały plan pod dach.
 
 Rekomendacje liczą ocenę jednym wzorem: waga z profilu razy dopasowanie pogody razy jeden minus tłok w danej godzinie. Dzięki temu ostatniemu składnikowi zatłoczone miejsca automatycznie spadają w rankingu, więc system stale rozprasza ruch po mieście.
 
-Planowanie układa dzień algorytmem zachłannym. Pilnuje godzin otwarcia, zasięgu dla wybranego transportu - do 3 kilometrów pieszo i 8,5 kilometra rowerem - oraz bierze najgorszą godzinę w trakcie wizyty, żeby nie wysłać nikogo na spacer tuż przed ulewą. Dołożyliśmy też proste reguły życiowe: maksymalnie jeden pełny obiad w okolicach wybranej godziny, zakaz dwóch miejsc gastronomicznych pod rząd - żeby kawiarnia nie stała zaraz przed barem - i stały pięciominutowy bufor na każde przejście.
+Planowanie układa dzień algorytmem zachłannym. Pilnuje godzin otwarcia, zasięgu dla wybranego transportu - do 3 kilometrów pieszo i 8,5 kilometra rowerem - oraz bierze najgorszą godzinę w trakcie wizyty, żeby nie wysłać nikogo na spacer tuż przed ulewą. Dołożyliśmy też proste reguły życiowe: maksymalnie jeden pełny obiad w okolicach wybranej godziny, maksymalnie jedna lżejsza przekąska lub kawiarnia dziennie, zakaz dwóch miejsc gastronomicznych pod rząd i stały pięciominutowy bufor na każde przejście.
 
 ---
 
-## Slajd 7. Kluczowe decyzje architektoniczne (1:15, osoba 3)
+## Slajd 7. Jedna decyzja na liczbach: pojedynek 2 miejsc o 14:00 (1:05, osoba 3)
 
-**Na slajdzie:** Czysta tabela 6 decyzji (`Obszar | Rozwiązanie | Alternatywa | Uzasadnienie`).
+**Na slajdzie:** Porównanie `Plaża Brzeźno` (plener) vs `Muzeum II WŚ` (pod dachem) o `14:00` w 3 warunkach: słonecznie (`20°C`, `5%`), mżawka (`35%`) i deszcz/ulewa (`85%`) z dokładnym wyliczeniem wzoru.
 
 **Co mówimy**
 
-Ten slajd zbiera nasze najważniejsze decyzje architektoniczne i to, z czego świadomie zrezygnowaliśmy.
+Żeby ten wzór nie był tylko abstrakcją, spójrzmy na jedną konkretną decyzję o godzinie 14:00: Plaża Brzeźno w plenerze kontra Muzeum II Wojny Światowej pod dachem.
 
-Komunikacja przez broker MQTT ze wspólną kopertą JSON daje nam luźne powiązanie: agenci nie znają się nawzajem, więc pojedynczego agenta można podmienić bez ruszania reszty. Zamiast pełnej autonomii każdego agenta postawiliśmy na stały pipeline w Koordynatorze - jest przewidywalny i prosty do debugowania. Zamiast ciężkiego solvera optymalizacyjnego użyliśmy algorytmu zachłannego: przy naszych 72 miejscach liczy plan w kilkanaście milisekund, nigdy nie łamie godzin otwarcia i każdy wybór umiemy wytłumaczyć jednym wzorem.
+W zwykły słoneczny dzień komfort na zewnątrz to 0,95, więc plaża wygrywa z wynikiem 0,50 przeciwko 0,36 dla muzeum - a gdyby było ciepło na plażę, powyżej 24 stopni, dostałaby wręcz maksymalną ocenę 1,0.
 
-Zamiast zegara tykającego w czasie rzeczywistym mamy ręczny zegar z krokami co pół godziny i godzinę. Dzięki temu w każdej chwili możemy sprawdzić zachowanie systemu o różnych porach dnia, a testy są w pełni powtarzalne. Same lokacje nie pochodzą z zewnętrznego API - 72 realne miejsca w Gdańsku z prawdziwymi współrzędnymi GPS są u nas wpisane na sztywno (hardcoded), zamiast pobierać niejednorodne dane z Overpassa czy ciężki rozkład GTFS. Prawdziwe API podpięliśmy tam, gdzie daje największy zysk bez ryzyka: Open-Meteo do pogody i OSRM do tras na mapie.
+Teraz co się dzieje, gdy pogoda lekko się psuje? Przy mżawce 35 procent komfort pleneru spada do 0,65, ale próg alertu to 60 procent. Monitor więc w ogóle nie przerywa dnia - leci jedna wiadomość z prognozą i plan zostaje bez zmian, żeby nie denerwować użytkownika drobną chmurką.
 
-Oczywiście znamy koszt tych wyborów: algorytm zachłanny nie gwarantuje globalnie optymalnej trasy, a jeden Koordynator jest centralnym punktem sterowania. W skali całego miasta skalowalibyśmy go po prostu wieloma bezstanowymi instancjami z podziałem po identyfikatorze użytkownika w temacie MQTT.
+Dopiero przy deszczu 85 procent komfort pleneru spada do 0,15. Ocena plaży leci na 0,08, czyli poniżej naszego progu jakości 0,15. Wtedy Monitor reaguje, zamraża to co było przed 12:00 i podmienia plażę na muzeum. I dokładnie to rozbicie oceny widać potem na każdej karcie w aplikacji.
 
 ---
 
-## Slajd 8. Weryfikacja, metryki i znane ograniczenia (1:00, osoba 3)
+## Slajd 8. Z życia brokera MQTT: reakcja w trakcie dnia (1:10, osoba 3)
 
-**Na slajdzie:** Zestawienie przetestowanych scenariuszy (Rodzina vs Para, Pieszo vs Auto, Zima 2°C vs Mróz -8°C, Mżawka vs Ulewa, Tłok za >2h vs okno `od-do`, Strefa 350 m, Obiad vs bez obiadu), metryki planu oraz 4 znane ograniczenia.
+**Na slajdzie:** 5 kroków prawdziwej komunikacji MQTT dla typowego scenariusza „Zaczyna padać od 12:00” (zegar na `11:30`): `src/weather` -> `Pogoda` -> `weather/alert` (skrócony JSON koperty) -> `Monitor` -> `monitor/replan` -> `Koordynator` -> `plan` + `notify`.
 
 **Co mówimy**
 
-System zweryfikowaliśmy na powtarzalnych scenariuszach dla obu profili, trzech trybów transportu i wszystkich typów zdarzeń. Dla każdego planu Koordynator zwraca gotowy zestaw metryk: liczbę punktów, łączny czas przejść, podział na wnętrza i plener, wolny czas oraz czas liczenia, który mieści się w kilkunastu milisekundach.
+Zobaczmy teraz, co dokładnie przelatuje przez broker MQTT w takim typowym momencie dnia. Załóżmy, że jest 11:30, więc pierwszy punkt dnia już się odbył i zostaje zamrożony.
 
-Mówimy też wprost o czterech ograniczeniach Wariantu A. Po pierwsze, algorytm zachłanny nie cofa raz podjętych decyzji. Po drugie, tryb Rower nie reaguje jeszcze sam na deszcz albo mróz - nie proponuje przesiadki na komunikację. Po trzecie, Koordynator nie ma w tej wersji limitu czasu na odpowiedź agenta, bo w lokalnym Node-RED odpowiedzi są natychmiastowe; timeouty i fallback dodajemy dopiero dla LLM. Po czwarte, bazowy tłok w atrakcjach jest szacowany, bo nie ma publicznego darmowego API z długością kolejek.
+W tym momencie na surowy temat `src/weather` wpada nowa prognoza - albo z Open-Meteo, albo z symulatora - z deszczem 85 procent od godziny 12:00. Odbiera ją agent Pogody, przelicza komfort na 24 godziny i widzi przekroczony próg 60 procent. Publikuje więc kopertę JSON na temat `weather/alert` z informacją: deszcz od 12:00 do 23:00.
+
+Ten alert trafia do Monitora. Monitor sprawdza zapamiętany plan po godzinie 11:30, widzi, że po 12:00 są punkty w plenerze, więc wysyła `monitor/replan` do Koordynatora z prośbą o przeliczenie dnia od 12:00. Koordynator zostawia poranek nietknięty, puszcza znany już piętnastowiadomościowy pipeline dla reszty dnia i odsyła gotowy plan oraz powiadomienie do panelu. Zaraz na żywo klikniemy sobie taki wiersz w logu MQTT i podejrzymy tę prawdziwą kopertę JSON.
 
 ---
 
-## Slajd 9. Most do Części 2: Wariant B - LLM (0:50, osoba 3)
+## Slajd 9. Jeden dzień, 3 różne plany (1:00, osoba 3)
 
-**Na slajdzie:** Dwie kolumny: „Zostaje bez zmian” (Mosquitto, tematy, koperta, Koordynator, 3 agentów danych, 72 miejsca, Open-Meteo, cały 2-tabowy panel z mapą) vs „Podmieniamy na LLM (LangGraph + Python)” (`Profil`, `Rekomendacje`, `Planowanie`, `Monitor` + fallback do reguł A) + kryteria porównania A vs B.
+**Na slajdzie:** 3 kafelki obok siebie dla tej samej słonecznej pogody (`20°C`, `10:00–18:00`): `Rodzina · Pieszo` (`7 pkt`, Śródmieście, `5` dach / `2` plener), `Para · Pieszo` (`6 pkt`, Śródmieście + Stocznia, `2` dach / `4` plener), `Para · Auto` (`7 pkt`, aż po Szlak Murali na Zaspie, `0 min` wolnego).
 
 **Co mówimy**
 
-Wszystko, co dziś pokazaliśmy, jest gotowym fundamentem pod drugą część projektu z modelami LLM. Najważniejsze jest to, ile rzeczy zostaje bez żadnych zmian: broker Mosquitto, wszystkie tematy i koperta JSON, Koordynator, trzech agentów danych, baza 72 miejsc, Open-Meteo oraz cały nasz panel z mapą.
+Na koniec, zanim przełączymy się na aplikację, szybkie porównanie tego, jak mocno profil i środek transportu zmieniają ten sam dzień w Gdańsku - przy dokładnie tej samej słonecznej pogodzie i 72 miejscach w bazie.
 
-Podmieniamy tylko wnętrze czterech agentów - Profilu, Rekomendacji, Planowania i Monitora - na grafy w LangGraph w Pythonie, przy czym każdy ma fallback do reguł z Wariantu A. Dzięki temu będziemy mogli uczciwie porównać oba warianty na tych samych scenariuszach pod kątem naruszeń ograniczeń, czasu przejść, czasu odpowiedzi, kosztu, powtarzalności i jakości uzasadnień.
+Rodzina pieszo trzyma się w promieniu trzech kilometrów w Śródmieściu: dostaje siedem punktów z naciskiem na historię i muzea, obiad w Restauracji Gdańskiej i krótkie przejścia po centrum.
 
-Tyle teorii - teraz przełączymy okno i pokażemy na żywo, jak to działa.
+Gdy przełączymy profil na Parę, nadal pieszo, plan od razu robi się zupełnie inny: wchodzi Filharmonia, AmberSky, obiad w Mercato, a po południu cała Stocznia z Ulicą Elektryków i 100cznią na lżejszą przekąskę - z zachowaniem zasady: maksymalnie jeden obiad i jedna przekąska, nigdy pod rząd.
+
+A gdy Para wybierze Auto, znika limit trzech kilometrów i planowanie samo dokłada na koniec dnia punkt dalej od centrum, czyli Szlak Murali na Zaspie, wykorzystując cały dzień bez pustej dziury.
+
+Tyle na slajdach - teraz przełączymy okno i pokażemy to wszystko na żywo w przeglądarce.
 
 ---
 
