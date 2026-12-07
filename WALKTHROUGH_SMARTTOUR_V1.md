@@ -29,11 +29,11 @@ W prawym gornym rogu aplikacji powinno swiecic zielone **`polaczono`**.
 
 W gornym pasku sa dwa widoki:
 1. **`Plan dnia`** - glowny ekran do pracy i pokazu:
-   - **Lewa kolumna:** szybki wybor profilu (`Rodzina`/`Para`), transportu (`Pieszo`/`Rower`/`Auto`), `Zaplanuj dzien`, 6 szybkich zdarzen, `Open-Meteo` i `Reset`.
-   - **Srodek:** baner powiadomienia, duzy zegar (**`10:00` `+30m` `+1h` `Reset dnia`**), os czasu, mapa Gdanska z prawdziwymi trasami ulicami (OSRM), karty planu i pasek metryk. Przyciskiem w naglowku **`Uklad: Gora / Dol`** mozna przelaczac widok na **`Obok siebie`**.
+   - **Lewa kolumna:** szybki wybor profilu (`Rodzina`/`Para`), transportu (`Pieszo`/`Rower`/`Auto`), `Zaplanuj dzien`, **5 szybkich zdarzen** (`Deszcz`, `Upal`, `Mroz`, `Festiwal`, `Impreza 350 m`), `Open-Meteo` i `Reset`.
+   - **Srodek:** baner powiadomienia, duzy zegar (**`10:00` `+30m` `+1h` `Reset dnia` `Prognoza`** - przycisk `Prognoza` rozwija godzinowy pasek pogody z temperatura i % opadow), os czasu, mapa Gdanska z prawdziwymi trasami ulicami (OSRM) obok kart planu oraz pasek metryk.
    - **Prawa kolumna:** 8 agentow w 3 kolorach warstw (swieca sie falami w kolejnosci komunikacji) oraz `Ruch MQTT` (klikniecie dowolnego wiersza rozwija pelna koperte JSON).
 2. **`Konfiguracja i Symulator`** - pelna kontrola scenariusza:
-   - **Po lewej:** 6 suwakow wag profilu, wybor transportu, wlasny zakres godzin dnia (`Od`/`Do`), toggle **`Obiad ok.`** (dopasowany do wybranych godzin), pogoda z nasileniem (`Mzawka/Deszcz/Ulewa`, `Zimno/Mroz`, `Plazowo/Upal/Skwar`, `Smog`, `Wiatr`) + `Open-Meteo`, oraz kreator **wielu stref tloku** (nazwa, promien w metrach, godziny `Teraz` lub `Od-Do`, przycisk `Wskaz na mapie`).
+   - **Po lewej:** 6 suwakow wag profilu, wybor transportu, wlasny zakres godzin dnia (`Od`/`Do`), toggle **`Obiad ok.`** (dopasowany do wybranych godzin), 7 opcji pogody (`Mzawka 35%`, `Deszcz / Ulewa 85%`, `Plazowo 27 C`, `Upal 33 C`, `Mroz -8 C`, `Smog`, `Silny wiatr`) + `Open-Meteo`, oraz kreator **wielu stref tloku** (nazwa, promien w metrach, godziny `Teraz` lub `Od-Do`, przycisk `Wskaz na mapie`).
    - **Po prawej:** szeroka mapa wszystkich **72 miejsc w Gdansku** + panel **`Aktywne zdarzenia dnia`** (z przyciskiem `x` do usuwania stref).
 
 ---
@@ -43,7 +43,7 @@ W gornym pasku sa dwa widoki:
 ### Scenariusz 1: Personalizacja i transport
 1. Na tabie `Plan dnia` kliknij **`Reset`**.
 2. Wybierz **`Para`** + **`Pieszo`** -> **`Zaplanuj dzien`**.
-   - Plan uklada sie zwarcie w okolicach Srodmiescia i Stoczni (zasięg `<= 3 km`), z jednym obiadem (fioletowy pin) i bez dwoch miejsc gastronomicznych pod rzad.
+   - Plan uklada sie zwarcie w okolicach Srodmiescia i Stoczni (zasieg `<= 3 km`), z maksymalnie jednym obiadem (fioletowy pin) i maksymalnie jedna przekaska/kawiarnia dziennie, nigdy pod rzad.
    - Po prawej widac fale swiecacych lampek agentow i `15` wiadomosci MQTT. Kliknij pierwszy wiersz w `Ruch MQTT`, zeby zobaczyc prawdziwa koperte JSON.
 3. Przelacz transport na **`Rower`** lub **`Auto`** -> **`Zaplanuj dzien`**.
    - Zasieg rosnie (Wrzeszcz, Oliwa, Brzezno, Stogi, Jelitkowo), a trasa OSRM przelicza sie na profil rowerowy lub samochodowy.
@@ -60,14 +60,15 @@ W gornym pasku sa dwa widoki:
 3. Kliknij **`+1h`** kilka razy, az czerwona linia zegara zblizy sie na `<= 2h` do tego punktu (np. `15:00`) i kliknij **`Zatlocz (95%)`** jeszcze raz -> teraz Monitor przeplanowuje!
 4. Przycisk **`Reset dnia`** przy zegarze cofa godzine na poczatek dnia bez kasowania ustawien.
 
-### Scenariusz 4: Pelna konfiguracja, zima i wiele stref tloku (Tab 2)
+### Scenariusz 4: Pelna konfiguracja, mroz i wiele stref tloku (Tab 2)
 1. Przejdz na tab **`Konfiguracja i Symulator`**.
-2. Ustaw pogode **`Zimno (2 C)`** -> `Zastosuj pogode` (zostajesz w Tab 2, wpis pojawia sie w `Aktywne zdarzenia dnia`).
+2. Ustaw pogode **`Mroz (-8 C)`** -> `Zastosuj pogode` (zostajesz w Tab 2, wpis pojawia sie w `Aktywne zdarzenia dnia`).
 3. Kliknij **`Wskaz na mapie`**, kliknij wybrane miejsce w Gdansku, wpisz promien np. `350` m i kliknij **`Dodaj strefe`**. Mozesz dodac druga strefe w innej dzielnicy i usuwac je pojedynczo krzyzykiem `x`.
-4. Kliknij **`Zaplanuj dzien i pokaz plan`** -> przechodzisz na Tab 1, na mapie widac czerwone okregi stref, a trasa omija je i dobiera zimowe wnetrza (zero plazy).
+4. Kliknij **`Zaplanuj dzien i pokaz plan`** -> przechodzisz na Tab 1, na mapie widac czerwone okregi stref, a trasa omija je i dobiera wnetrza (zero pleneru w godzinach mrozu).
 
-### Scenariusz 5: Prawdziwa pogoda (Open-Meteo)
+### Scenariusz 5: Prawdziwa pogoda (Open-Meteo) i pasek godzinowy
 - Kliknij **`Open-Meteo`** (wymaga internetu). Node-RED pobiera prawdziwa 24-godzinna prognoze dla Gdanska i wrzuca ja na temat `smarttour/src/weather` - agenci przetwarzaja ja identycznie jak dane z Symulatora.
+- Kliknij przycisk **`Prognoza`** obok zegara, zeby zobaczyc temperature i szanse opadow z godziny na godzine.
 
 ---
 
