@@ -149,7 +149,7 @@ Dlaczego `src/*` nie maja koperty? Zeby podpiecie prawdziwego API (np. **Open-Me
   2. Zasieg wg transportu: `Pieszo <= 3.0 km` od centrum, `Rower <= 8.5 km`, `Auto` bez limitu.
   3. **Najgorsza godzina wizyty:** ocena wizyty to minimum z `byHour[h]` w trakcie jej trwania (chroni przed wejsciem w plener tuz przed deszczem). Jesli `< MIN_SCORE (0.15)`, punkt odpada.
   4. **Obiad (`want_lunch`):** jesli wlaczony -> max **1** pelna restauracja (`subtype: 'restaurant'`) w oknie `lunch_hour +- 90 min` (z lekkim bonusem `+0.28`, zeby obiad faktycznie wszedl w wybranej porze). Jesli wylaczony -> zero pelnych restauracji.
-  5. **Higiena gastronomii:** zakaz 2 miejsc `gastronomia` pod rzad (np. kawiarnia -> bar; miedzy nimi musi wejsc inna atrakcja) + limit max **2** lzejczych punktow `snack` dziennie.
+  5. **Higiena gastronomii:** zakaz 2 miejsc `gastronomia` pod rzad (np. kawiarnia -> bar; miedzy nimi musi wejsc inna atrakcja) + limit max **1** lzejczego punktu `snack` dziennie (czyli lacznie max 1 obiad + max 1 kawiarnia/bar).
 - **Kryterium wyboru kroku:** `wartosc = ocena + bonus_obiadu - czas_dojscia / 100` (czyli `-0.1` za kazde 10 min drogi). Dla pierwszego punktu czas dojscia z centrum tez jest uwzgledniany w karze, zeby plan nie zaczynal sie 7 km dalej.
 
 ### 7) Koordynator i 8) Monitor

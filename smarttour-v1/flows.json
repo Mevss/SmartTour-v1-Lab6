@@ -21,7 +21,7 @@
         "type": "tab",
         "label": "Użytkownik",
         "disabled": false,
-        "info": "Przyciski zamiast aplikacji mobilnej. Wynik widać w panelu Debug."
+        "info": ""
     },
     {
         "id": "st_out002",
@@ -212,14 +212,14 @@
         "type": "tab",
         "label": "Symulator",
         "disabled": false,
-        "info": "Udaje źródła danych: pogodę, tłok, zamknięcia i wydarzenia. To nie jest agent."
+        "info": ""
     },
     {
         "id": "st_ui_tab",
         "type": "tab",
         "label": "Panel (UI)",
         "disabled": false,
-        "info": "Strona demo: http://localhost:1880/smarttour\n\nPanel to cienki klient: przyciski na stronie uruchamiaja te same bloki co przyciski inject (przez link do zakladek Uzytkownik i Symulator), a strona dostaje kazda wiadomosc z brokera.\nBlok mqtt in ma WLASNE polaczenie z brokerem (Mosquitto (panel)). Nie zmieniac na wspolne, bo agenci dostaliby kazda wiadomosc dwa razy.\nHTML strony jest w bloku 'strona panelu' (zrodlo: Lab6/narzedzia/panel.html)."
+        "info": ""
     },
     {
         "id": "st_out012",
@@ -244,7 +244,7 @@
         "type": "function",
         "z": "st_tab011",
         "name": "scenariusz",
-        "func": "// Symulator udaje źródła danych: pogodę, tłok, zamknięcia i wydarzenia.\n// msg.payload z przycisku to nazwa scenariusza.\n\n// Tablica 24 wartości (jedna na godzinę): `normal`, a w godzinach od `from` do `to` wartość `special`.\nfunction hours(normal, special, from, to) {\n    const t = [];\n    for (let h = 0; h < 24; h++) t.push(h >= from && h < to ? special : normal);\n    return t;\n}\n// Zwykły, pogodny dzień.\nconst weather = {\n    rain_probability: hours(5, 5, 0, 0),   // % szans na opady\n    temperature: hours(20, 20, 0, 0),      // temperatura odczuwalna w °C\n    pm10: hours(30, 30, 0, 0),             // smog w µg/m3\n    wind: hours(10, 10, 0, 0)              // wiatr w km/h\n};\nconst out = [];\nfunction send(source, payload, retain) {\n    out.push({ topic: 'smarttour/src/' + source, payload: payload, retain: retain === true });\n}\n\nswitch (msg.payload) {\n    case 'reset':\n        context.set('zones', []);\n        send('weather', weather, true);\n        send('crowd', []);\n        send('closures', []);\n        send('events', []);\n        break;\n    case 'deszcz':\n        weather.rain_probability = hours(5, 85, 12, 24);\n        send('weather', weather, true);\n        break;\n    case 'upal':\n        weather.temperature = hours(20, 33, 12, 16);\n        send('weather', weather, true);\n        break;\n    case 'smog':\n        weather.pm10 = hours(30, 140, 12, 24);\n        send('weather', weather, true);\n        break;\n    case 'wiatr':\n        weather.wind = hours(10, 65, 12, 24);\n        send('weather', weather, true);\n        break;\n    case 'plaza':\n        weather.temperature = hours(20, 27, 13, 19);\n        send('weather', weather, true);\n        break;\n    case 'tlok':\n        send('crowd', [{ id: 'hala_targowa', level: 0.95 }]);\n        break;\n    case 'zamkniecie':\n        send('closures', ['zuraw']);\n        break;\n    case 'festiwal':\n        send('events', [{\n            id: 'festiwal', name: 'Festiwal muzyczny na Ołowiance', type: 'rozrywka', indoor: false,\n            open: '14:00', close: '18:00', visit_min: 90, lat: 54.3520, lon: 18.6600\n        }]);\n        break;\n}\nif (msg.payload === 'impreza') {\n    const zones = context.get('zones') || [];\n    const ev = {\n        id: 'impreza_centrum', name: 'Impreza na Długim Targu', crowd_only: true,\n        crowd_radius_km: 0.35, crowd_boost: 0.65, lat: 54.3488, lon: 18.6535\n    };\n    const next = zones.filter(z => z.id !== ev.id).concat([ev]);\n    context.set('zones', next);\n    send('events', next);\n} else if (typeof msg.payload === 'string' && msg.payload.startsWith('weather:')) {\n    const parts = msg.payload.split(':');\n    const fld = parts[1], val = Number(parts[2]), fh = Number(parts[3]), th = Number(parts[4]);\n    const normals = { rain_probability: 5, temperature: 20, pm10: 30, wind: 10 };\n    if (normals[fld] !== undefined && Number.isFinite(val)) {\n        weather[fld] = hours(normals[fld], val, fh, th);\n        send('weather', weather, true);\n    }\n} else if (typeof msg.payload === 'string' && msg.payload.startsWith('crowd:')) {\n    const parts = msg.payload.split(':');\n    const obj = { id: parts[1], level: 0.95 };\n    if (parts[2] && parts[3]) { obj.from = parts[2].padStart(2, '0') + ':00'; obj.to = parts[3].padStart(2, '0') + ':00'; }\n    send('crowd', [obj]);\n} else if (typeof msg.payload === 'string' && msg.payload.startsWith('zone:')) {\n    // dopisuje kolejna strefe tloku do listy aktywnych stref\n    const parts = msg.payload.split(':');\n    const zones = context.get('zones') || [];\n    const ev = {\n        id: 'z_' + Date.now(), name: parts.slice(6).join(':') || 'Impreza masowa', crowd_only: true,\n        lat: Number(parts[1]), lon: Number(parts[2]), crowd_radius_km: Number(parts[3]) || 0.35, crowd_boost: 0.65\n    };\n    if (parts[4] && parts[5] && parts[4] !== 'all') { ev.from = parts[4].padStart(2, '0') + ':00'; ev.to = parts[5].padStart(2, '0') + ':00'; }\n    const next = zones.concat([ev]);\n    context.set('zones', next);\n    send('events', next);\n} else if (typeof msg.payload === 'string' && msg.payload.startsWith('zone_del:')) {\n    const id = msg.payload.slice(9);\n    const next = (context.get('zones') || []).filter(z => z.id !== id);\n    context.set('zones', next);\n    send('events', next);\n} else if (typeof msg.payload === 'string' && msg.payload.startsWith('close:')) {\n    send('closures', [msg.payload.slice(6)]);\n}\nnode.status({ text: 'ostatnio: ' + msg.payload });\nreturn [out];\n",
+        "func": "// Symulator udaje źródła danych: pogodę, tłok, zamknięcia i wydarzenia.\n// msg.payload z przycisku to nazwa scenariusza.\n\n// Tablica 24 wartości (jedna na godzinę): `normal`, a w godzinach od `from` do `to` wartość `special`.\nfunction hours(normal, special, from, to) {\n    const t = [];\n    for (let h = 0; h < 24; h++) t.push(h >= from && h < to ? special : normal);\n    return t;\n}\n// Zwykły, pogodny dzień.\nconst weather = {\n    rain_probability: hours(5, 5, 0, 0),   // % szans na opady\n    temperature: hours(20, 20, 0, 0),      // temperatura odczuwalna w °C\n    pm10: hours(30, 30, 0, 0),             // smog w µg/m3\n    wind: hours(10, 10, 0, 0)              // wiatr w km/h\n};\nconst out = [];\nfunction send(source, payload, retain) {\n    out.push({ topic: 'smarttour/src/' + source, payload: payload, retain: retain === true });\n}\n\nswitch (msg.payload) {\n    case 'reset':\n        context.set('zones', []);\n        send('weather', weather, true);\n        send('crowd', []);\n        send('closures', []);\n        send('events', []);\n        break;\n    case 'deszcz':\n        weather.rain_probability = hours(5, 85, 12, 24);\n        send('weather', weather, true);\n        break;\n    case 'upal':\n        weather.temperature = hours(20, 33, 12, 16);\n        send('weather', weather, true);\n        break;\n    case 'smog':\n        weather.pm10 = hours(30, 140, 12, 24);\n        send('weather', weather, true);\n        break;\n    case 'wiatr':\n        weather.wind = hours(10, 65, 12, 24);\n        send('weather', weather, true);\n        break;\n    case 'plaza':\n        weather.temperature = hours(20, 27, 13, 19);\n        send('weather', weather, true);\n        break;\n    case 'tlok':\n        send('crowd', [{ id: 'hala_targowa', level: 0.95 }]);\n        break;\n    case 'zamkniecie':\n        send('closures', ['zuraw']);\n        break;\n    case 'festiwal':\n        send('events', [{\n            id: 'festiwal', name: 'Festiwal muzyczny na Ołowiance', type: 'rozrywka', indoor: false,\n            open: '14:00', close: '18:00', visit_min: 90, lat: 54.3520, lon: 18.6600\n        }]);\n        break;\n}\nif (msg.payload === 'mroz') {\n    weather.temperature = hours(20, -8, 12, 24);\n    send('weather', weather, true);\n} else if (msg.payload === 'impreza') {\n    const zones = context.get('zones') || [];\n    const ev = {\n        id: 'impreza_centrum', name: 'Impreza na Długim Targu', crowd_only: true,\n        crowd_radius_km: 0.35, crowd_boost: 0.65, lat: 54.3488, lon: 18.6535\n    };\n    const next = zones.filter(z => z.id !== ev.id).concat([ev]);\n    context.set('zones', next);\n    send('events', next);\n} else if (typeof msg.payload === 'string' && msg.payload.startsWith('weather:')) {\n    const parts = msg.payload.split(':');\n    const fld = parts[1], val = Number(parts[2]), fh = Number(parts[3]), th = Number(parts[4]);\n    const normals = { rain_probability: 5, temperature: 20, pm10: 30, wind: 10 };\n    if (normals[fld] !== undefined && Number.isFinite(val)) {\n        weather[fld] = hours(normals[fld], val, fh, th);\n        send('weather', weather, true);\n    }\n} else if (typeof msg.payload === 'string' && msg.payload.startsWith('crowd:')) {\n    const parts = msg.payload.split(':');\n    const obj = { id: parts[1], level: 0.95 };\n    if (parts[2] && parts[3]) { obj.from = parts[2].padStart(2, '0') + ':00'; obj.to = parts[3].padStart(2, '0') + ':00'; }\n    send('crowd', [obj]);\n} else if (typeof msg.payload === 'string' && msg.payload.startsWith('zone:')) {\n    // dopisuje kolejna strefe tloku do listy aktywnych stref\n    const parts = msg.payload.split(':');\n    const zones = context.get('zones') || [];\n    const ev = {\n        id: 'z_' + Date.now(), name: parts.slice(6).join(':') || 'Impreza masowa', crowd_only: true,\n        lat: Number(parts[1]), lon: Number(parts[2]), crowd_radius_km: Number(parts[3]) || 0.35, crowd_boost: 0.65\n    };\n    if (parts[4] && parts[5] && parts[4] !== 'all') { ev.from = parts[4].padStart(2, '0') + ':00'; ev.to = parts[5].padStart(2, '0') + ':00'; }\n    const next = zones.concat([ev]);\n    context.set('zones', next);\n    send('events', next);\n} else if (typeof msg.payload === 'string' && msg.payload.startsWith('zone_del:')) {\n    const id = msg.payload.slice(9);\n    const next = (context.get('zones') || []).filter(z => z.id !== id);\n    context.set('zones', next);\n    send('events', next);\n} else if (typeof msg.payload === 'string' && msg.payload.startsWith('close:')) {\n    send('closures', [msg.payload.slice(6)]);\n}\nnode.status({ text: 'ostatnio: ' + msg.payload });\nreturn [out];\n",
         "outputs": 1,
         "timeout": 0,
         "noerr": 0,
@@ -506,7 +506,7 @@
         "type": "tab",
         "label": "Podgląd",
         "disabled": false,
-        "info": "Pokazuje w panelu Debug każdą wiadomość w systemie. Włącz zielony blok debug przyciskiem po jego prawej stronie. Ten blok ma własne połączenie z brokerem (Mosquitto (podgląd)) i tak ma zostać: subskrypcja smarttour/# na wspólnym połączeniu sprawia, że agenci dostają każdą wiadomość dwa razy."
+        "info": ""
     },
     {
         "id": "st_dbg024",
@@ -551,7 +551,7 @@
         "type": "tab",
         "label": "Koordynator",
         "disabled": false,
-        "info": "Odpytuje agentów w stałej kolejności i publikuje plan."
+        "info": ""
     },
     {
         "id": "st_out027",
@@ -659,7 +659,7 @@
         "type": "tab",
         "label": "Profil",
         "disabled": false,
-        "info": "Preferencje użytkownika jako wagi typów atrakcji."
+        "info": ""
     },
     {
         "id": "st_out033",
@@ -725,7 +725,7 @@
         "type": "tab",
         "label": "Pogoda",
         "disabled": false,
-        "info": "Ocenia warunki na zewnątrz i wysyła alerty pogodowe."
+        "info": ""
     },
     {
         "id": "st_out037",
@@ -812,7 +812,7 @@
         "type": "tab",
         "label": "Atrakcje",
         "disabled": false,
-        "info": "Baza atrakcji, zamknięcia i wydarzenia."
+        "info": ""
     },
     {
         "id": "st_out042",
@@ -920,7 +920,7 @@
         "type": "tab",
         "label": "Tłum i Transport",
         "disabled": false,
-        "info": "Obłożenie atrakcji i czasy przejść."
+        "info": ""
     },
     {
         "id": "st_out048",
@@ -1007,7 +1007,7 @@
         "type": "tab",
         "label": "Rekomendacje",
         "disabled": false,
-        "info": "Ranking atrakcji według wzoru oceny."
+        "info": ""
     },
     {
         "id": "st_out053",
@@ -1073,7 +1073,7 @@
         "type": "tab",
         "label": "Planowanie",
         "disabled": false,
-        "info": "Układa harmonogram algorytmem zachłannym."
+        "info": ""
     },
     {
         "id": "st_out057",
@@ -1098,7 +1098,7 @@
         "type": "function",
         "z": "st_tab056",
         "name": "agent planowania",
-        "func": "const toMin = s => Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5));\nconst hhmm = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');\n\n// Algorytm zachłanny: w każdym kroku bierzemy najlepszą atrakcję,\n// do której zdążymy dojść i którą zdążymy zwiedzić.\n// Dalekie dojście obniża ocenę: każde 10 minut drogi odejmuje 0,1.\nconst p = msg.payload.payload;\nconst MIN_SCORE = 0.15;\nconst mode = p.transport || 'car';\nconst wantLunch = p.want_lunch !== false;\nconst lunchMin = (Number.isFinite(Number(p.lunch_hour)) ? Number(p.lunch_hour) : 13) * 60;\nconst MAX_KM = mode === 'walk' ? 3.0 : (mode === 'bike' ? 8.5 : 999);\nconst info = {};\np.attractions.forEach(a => info[a.id] = a);\n\nconst items = p.fixed.slice();              // punkty, które zostają z poprzedniego planu\nconst used = new Set(items.map(x => x.id));\nlet prev = items.length ? items[items.length - 1].id : null;   // gdzie teraz jesteśmy\nlet t = toMin(p.from);                      // od kiedy jesteśmy wolni\nconst dayEnd = toMin(p.to);\n\nwhile (t < dayEnd) {\n    let best = null;\n    for (const r of p.ranking) {\n        if (used.has(r.id)) continue;\n        const a = info[r.id];\n        if (p.dist_start && p.dist_start[a.id] > MAX_KM) continue;\n        const hasRestaurant = items.some(x => info[x.id] && info[x.id].subtype === 'restaurant');\n        const snackCount = items.filter(x => info[x.id] && info[x.id].subtype === 'snack').length;\n        // Zakaz 2 miejsc gastronomicznych pod rzad (kawiarnia -> bar itp.) + limit max 2 przekasek/barow dziennie\n        if (prev && info[prev] && info[prev].type === 'gastronomia' && a.type === 'gastronomia') continue;\n        if (a.subtype === 'snack' && snackCount >= 2) continue;\n        const startWalk = !prev && p.travel._start && p.travel._start[a.id] !== undefined ? p.travel._start[a.id] : 0;\n        const walk = prev && p.travel[prev] && p.travel[prev][a.id] !== undefined ? p.travel[prev][a.id] : (prev ? 15 : startWalk);\n        const start = prev ? t + walk : t;\n        if (a.subtype === 'restaurant' && (!wantLunch || hasRestaurant || Math.abs(start - lunchMin) > 90)) continue;\n        const end = start + a.visit_min;\n        if (start < toMin(a.open) || end > toMin(a.close) || end > dayEnd) continue;\n        // liczy się najgorsza godzina w trakcie wizyty\n        let score = 1;\n        for (let h = Math.floor(start / 60); h * 60 < end; h++) score = Math.min(score, r.byHour[h]);\n        if (score < MIN_SCORE) continue;\n        const lunchBonus = (a.subtype === 'restaurant' && wantLunch && !hasRestaurant && Math.abs(start - lunchMin) <= 90) ? 0.28 : 0;\n        const value = score + lunchBonus - walk / 100;\n        if (!best || value > best.value) best = { a: a, start: start, end: end, value: value };\n    }\n    if (!best) break;\n    items.push({ id: best.a.id, name: best.a.name, type: best.a.type, subtype: best.a.subtype || null, indoor: best.a.indoor, start: hhmm(best.start), end: hhmm(best.end) });\n    used.add(best.a.id);\n    prev = best.a.id;\n    t = best.end;\n}\nnode.status({ text: items.length + ' punktów' });\nreturn {\n    topic: 'smarttour/agent/planner/res',\n    payload: { from: 'planner', to: 'coordinator', type: 'response', correlation_id: msg.payload.correlation_id, payload: { items: items } }\n};\n",
+        "func": "const toMin = s => Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5));\nconst hhmm = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');\n\n// Algorytm zachłanny: w każdym kroku bierzemy najlepszą atrakcję,\n// do której zdążymy dojść i którą zdążymy zwiedzić.\n// Dalekie dojście obniża ocenę: każde 10 minut drogi odejmuje 0,1.\nconst p = msg.payload.payload;\nconst MIN_SCORE = 0.15;\nconst mode = p.transport || 'car';\nconst wantLunch = p.want_lunch !== false;\nconst lunchMin = (Number.isFinite(Number(p.lunch_hour)) ? Number(p.lunch_hour) : 13) * 60;\nconst MAX_KM = mode === 'walk' ? 3.0 : (mode === 'bike' ? 8.5 : 999);\nconst info = {};\np.attractions.forEach(a => info[a.id] = a);\n\nconst items = p.fixed.slice();              // punkty, które zostają z poprzedniego planu\nconst used = new Set(items.map(x => x.id));\nlet prev = items.length ? items[items.length - 1].id : null;   // gdzie teraz jesteśmy\nlet t = toMin(p.from);                      // od kiedy jesteśmy wolni\nconst dayEnd = toMin(p.to);\n\nwhile (t < dayEnd) {\n    let best = null;\n    for (const r of p.ranking) {\n        if (used.has(r.id)) continue;\n        const a = info[r.id];\n        if (p.dist_start && p.dist_start[a.id] > MAX_KM) continue;\n        const hasRestaurant = items.some(x => info[x.id] && info[x.id].subtype === 'restaurant');\n        const snackCount = items.filter(x => info[x.id] && info[x.id].type === 'gastronomia' && info[x.id].subtype !== 'restaurant').length;\n        // Zakaz 2 miejsc gastronomicznych pod rzad + limit max 1 lzejczego gastro (snack/bar/bulwar) dziennie\n        if (prev && info[prev] && info[prev].type === 'gastronomia' && a.type === 'gastronomia') continue;\n        if (a.type === 'gastronomia' && a.subtype !== 'restaurant' && snackCount >= 1) continue;\n        const startWalk = !prev && p.travel._start && p.travel._start[a.id] !== undefined ? p.travel._start[a.id] : 0;\n        const walk = prev && p.travel[prev] && p.travel[prev][a.id] !== undefined ? p.travel[prev][a.id] : (prev ? 15 : startWalk);\n        const start = prev ? t + walk : t;\n        if (a.subtype === 'restaurant' && (!wantLunch || hasRestaurant || Math.abs(start - lunchMin) > 90)) continue;\n        const end = start + a.visit_min;\n        if (start < toMin(a.open) || end > toMin(a.close) || end > dayEnd) continue;\n        // liczy się najgorsza godzina w trakcie wizyty\n        let score = 1;\n        for (let h = Math.floor(start / 60); h * 60 < end; h++) score = Math.min(score, r.byHour[h]);\n        if (score < MIN_SCORE) continue;\n        const lunchBonus = (a.subtype === 'restaurant' && wantLunch && !hasRestaurant && Math.abs(start - lunchMin) <= 90) ? 0.28 : 0;\n        const value = score + lunchBonus - walk / 100;\n        if (!best || value > best.value) best = { a: a, start: start, end: end, value: value };\n    }\n    if (!best) break;\n    items.push({ id: best.a.id, name: best.a.name, type: best.a.type, subtype: best.a.subtype || null, indoor: best.a.indoor, start: hhmm(best.start), end: hhmm(best.end) });\n    used.add(best.a.id);\n    prev = best.a.id;\n    t = best.end;\n}\nnode.status({ text: items.length + ' punktów' });\nreturn {\n    topic: 'smarttour/agent/planner/res',\n    payload: { from: 'planner', to: 'coordinator', type: 'response', correlation_id: msg.payload.correlation_id, payload: { items: items } }\n};\n",
         "outputs": 1,
         "timeout": 0,
         "noerr": 0,
@@ -1139,7 +1139,7 @@
         "type": "tab",
         "label": "Monitor",
         "disabled": false,
-        "info": "Agent proaktywny: po alercie decyduje, czy plan trzeba zmienić."
+        "info": ""
     },
     {
         "id": "st_out061",
@@ -1245,16 +1245,6 @@
         "wholemsg": "false"
     },
     {
-        "id": "st_ui_c1",
-        "type": "comment",
-        "z": "st_ui_tab",
-        "name": "1. Strona: http://localhost:1880/smarttour (czyta /import/panel.html na zywo)",
-        "info": "",
-        "x": 300,
-        "y": 40,
-        "wires": []
-    },
-    {
         "id": "st_ui_http",
         "type": "http in",
         "z": "st_ui_tab",
@@ -1305,16 +1295,6 @@
         "wires": []
     },
     {
-        "id": "st_ui_c2",
-        "type": "comment",
-        "z": "st_ui_tab",
-        "name": "2. Przyciski ze strony -> te same bloki co inject",
-        "info": "",
-        "x": 250,
-        "y": 140,
-        "wires": []
-    },
-    {
         "id": "st_ui_wsin",
         "type": "websocket in",
         "z": "st_ui_tab",
@@ -1339,7 +1319,7 @@
         "initialize": "",
         "finalize": "",
         "libs": [],
-        "func": "// Komenda ze strony: { cmd: 'plan', profile }, { cmd: 'sim', scenario }, { cmd: 'crowd'|'close', id } albo { cmd: 'openmeteo' }.\n// Wyjscie 1 -> Uzytkownik, wyjscie 2 -> Symulator, wyjscie 3 -> Open-Meteo (prawdziwe API).\nconst SCENARIOS = ['reset', 'deszcz', 'upal', 'smog', 'wiatr', 'plaza', 'tlok', 'zamkniecie', 'festiwal', 'impreza'];\nlet c;\ntry { c = JSON.parse(msg.payload); } catch (e) { return null; }\nif (c.cmd === 'plan') {\n    const prof = typeof c.profile === 'string' && c.profile.length <= 24 ? c.profile : 'rodzina';\n    const tr = ['walk', 'bike', 'car'].includes(c.transport) ? c.transport : 'car';\n    const hh = s => typeof s === 'string' && /^\\d{2}:\\d{2}$/.test(s) ? s : null;\n    node.status({ text: 'plan: ' + prof + ' (' + tr + ')' });\n    return [{ payload: { profile: prof, weights: c.weights || null, transport: tr, from: hh(c.from) || '10:00', to: hh(c.to) || '18:00', want_lunch: c.want_lunch !== false, lunch_hour: Number(c.lunch_hour) || 13, now: hh(c.now) || hh(c.from) || '10:00' } }, null, null];\n}\nif (c.cmd === 'clock' && typeof c.now === 'string' && /^\\d{2}:\\d{2}$/.test(c.now)) {\n    node.status({ text: 'zegar: ' + c.now });\n    return [{ payload: { cmd: 'clock', now: c.now } }, null, null];\n}\nif (c.cmd === 'weather' && ['rain_probability', 'temperature', 'pm10', 'wind'].includes(c.field)) {\n    const tag = 'weather:' + c.field + ':' + Number(c.value) + ':' + Number(c.fromH) + ':' + Number(c.toH);\n    node.status({ text: tag });\n    return [null, { payload: tag }, null];\n}\nif (c.cmd === 'zone' && Number.isFinite(Number(c.lat)) && Number.isFinite(Number(c.lon))) {\n    const nm = String(c.name || 'Impreza').replace(/:/g, ' ').slice(0, 40);\n    const fh = c.fromH !== undefined && c.fromH !== '' ? Number(c.fromH) : 'all';\n    const th = c.toH !== undefined && c.toH !== '' ? Number(c.toH) : 'all';\n    const tag = 'zone:' + Number(c.lat) + ':' + Number(c.lon) + ':' + (Number(c.radiusKm) || 0.35) + ':' + fh + ':' + th + ':' + nm;\n    node.status({ text: 'strefa: ' + nm });\n    return [null, { payload: tag }, null];\n}\nif (c.cmd === 'zone_del' && typeof c.id === 'string' && /^[a-z0-9_]+$/.test(c.id)) {\n    node.status({ text: 'usuwam strefę: ' + c.id });\n    return [null, { payload: 'zone_del:' + c.id }, null];\n}\nif (c.cmd === 'sim' && SCENARIOS.includes(c.scenario)) {\n    node.status({ text: 'scenariusz: ' + c.scenario });\n    return [null, { payload: c.scenario }, null];\n}\nif ((c.cmd === 'crowd' || c.cmd === 'close') && typeof c.id === 'string' && /^[a-z0-9_]+$/.test(c.id)) {\n    const extra = (c.cmd === 'crowd' && c.fromH !== undefined && c.toH !== undefined && c.fromH !== '') ? (':' + Number(c.fromH) + ':' + Number(c.toH)) : '';\n    const tag = c.cmd + ':' + c.id + extra;\n    node.status({ text: 'mapa: ' + tag });\n    return [null, { payload: tag }, null];\n}\nif (c.cmd === 'openmeteo') {\n    node.status({ text: 'pobieram Open-Meteo...' });\n    return [null, null, { payload: 'openmeteo' }];\n}\nreturn null;\n",
+        "func": "// Komenda ze strony: { cmd: 'plan', profile }, { cmd: 'sim', scenario }, { cmd: 'crowd'|'close', id } albo { cmd: 'openmeteo' }.\n// Wyjscie 1 -> Uzytkownik, wyjscie 2 -> Symulator, wyjscie 3 -> Open-Meteo (prawdziwe API).\nconst SCENARIOS = ['reset', 'deszcz', 'upal', 'mroz', 'smog', 'wiatr', 'plaza', 'tlok', 'zamkniecie', 'festiwal', 'impreza'];\nlet c;\ntry { c = JSON.parse(msg.payload); } catch (e) { return null; }\nif (c.cmd === 'plan') {\n    const prof = typeof c.profile === 'string' && c.profile.length <= 24 ? c.profile : 'rodzina';\n    const tr = ['walk', 'bike', 'car'].includes(c.transport) ? c.transport : 'car';\n    const hh = s => typeof s === 'string' && /^\\d{2}:\\d{2}$/.test(s) ? s : null;\n    node.status({ text: 'plan: ' + prof + ' (' + tr + ')' });\n    return [{ payload: { profile: prof, weights: c.weights || null, transport: tr, from: hh(c.from) || '10:00', to: hh(c.to) || '18:00', want_lunch: c.want_lunch !== false, lunch_hour: Number(c.lunch_hour) || 13, now: hh(c.now) || hh(c.from) || '10:00' } }, null, null];\n}\nif (c.cmd === 'clock' && typeof c.now === 'string' && /^\\d{2}:\\d{2}$/.test(c.now)) {\n    node.status({ text: 'zegar: ' + c.now });\n    return [{ payload: { cmd: 'clock', now: c.now } }, null, null];\n}\nif (c.cmd === 'weather' && ['rain_probability', 'temperature', 'pm10', 'wind'].includes(c.field)) {\n    const tag = 'weather:' + c.field + ':' + Number(c.value) + ':' + Number(c.fromH) + ':' + Number(c.toH);\n    node.status({ text: tag });\n    return [null, { payload: tag }, null];\n}\nif (c.cmd === 'zone' && Number.isFinite(Number(c.lat)) && Number.isFinite(Number(c.lon))) {\n    const nm = String(c.name || 'Impreza').replace(/:/g, ' ').slice(0, 40);\n    const fh = c.fromH !== undefined && c.fromH !== '' ? Number(c.fromH) : 'all';\n    const th = c.toH !== undefined && c.toH !== '' ? Number(c.toH) : 'all';\n    const tag = 'zone:' + Number(c.lat) + ':' + Number(c.lon) + ':' + (Number(c.radiusKm) || 0.35) + ':' + fh + ':' + th + ':' + nm;\n    node.status({ text: 'strefa: ' + nm });\n    return [null, { payload: tag }, null];\n}\nif (c.cmd === 'zone_del' && typeof c.id === 'string' && /^[a-z0-9_]+$/.test(c.id)) {\n    node.status({ text: 'usuwam strefę: ' + c.id });\n    return [null, { payload: 'zone_del:' + c.id }, null];\n}\nif (c.cmd === 'sim' && SCENARIOS.includes(c.scenario)) {\n    node.status({ text: 'scenariusz: ' + c.scenario });\n    return [null, { payload: c.scenario }, null];\n}\nif ((c.cmd === 'crowd' || c.cmd === 'close') && typeof c.id === 'string' && /^[a-z0-9_]+$/.test(c.id)) {\n    const extra = (c.cmd === 'crowd' && c.fromH !== undefined && c.toH !== undefined && c.fromH !== '') ? (':' + Number(c.fromH) + ':' + Number(c.toH)) : '';\n    const tag = c.cmd + ':' + c.id + extra;\n    node.status({ text: 'mapa: ' + tag });\n    return [null, { payload: tag }, null];\n}\nif (c.cmd === 'openmeteo') {\n    node.status({ text: 'pobieram Open-Meteo...' });\n    return [null, null, { payload: 'openmeteo' }];\n}\nreturn null;\n",
         "x": 380,
         "y": 200,
         "wires": [
@@ -1426,16 +1406,6 @@
         ]
     },
     {
-        "id": "st_om_c",
-        "type": "comment",
-        "z": "st_tab011",
-        "name": "Prawdziwe API (Open-Meteo, Gdansk) -> publikuje na ten sam temat smarttour/src/weather bez zmian w agentach",
-        "info": "",
-        "x": 390,
-        "y": 660,
-        "wires": []
-    },
-    {
         "id": "st_om_inj",
         "type": "inject",
         "z": "st_tab011",
@@ -1518,16 +1488,6 @@
                 "st_out012"
             ]
         ]
-    },
-    {
-        "id": "st_ui_c3",
-        "type": "comment",
-        "z": "st_ui_tab",
-        "name": "3. Kazda wiadomosc z brokera -> strona (osobne polaczenie!)",
-        "info": "",
-        "x": 280,
-        "y": 280,
-        "wires": []
     },
     {
         "id": "st_ui_mqin",

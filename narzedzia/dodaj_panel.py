@@ -244,7 +244,10 @@ sf = sf.replace(
     "        break;"
 )
 old_sim_end = "node.status({ text: 'ostatnio: ' + msg.payload });"
-new_sim_end = """if (msg.payload === 'impreza') {
+new_sim_end = """if (msg.payload === 'mroz') {
+    weather.temperature = hours(20, -8, 12, 24);
+    send('weather', weather, true);
+} else if (msg.payload === 'impreza') {
     const zones = context.get('zones') || [];
     const ev = {
         id: 'impreza_centrum', name: 'Impreza na Długim Targu', crowd_only: true,
@@ -561,10 +564,10 @@ pf = pf.replace(
     "        const start = t + walk;",
     "        if (p.dist_start && p.dist_start[a.id] > MAX_KM) continue;\n"
     "        const hasRestaurant = items.some(x => info[x.id] && info[x.id].subtype === 'restaurant');\n"
-    "        const snackCount = items.filter(x => info[x.id] && info[x.id].subtype === 'snack').length;\n"
-    "        // Zakaz 2 miejsc gastronomicznych pod rzad (kawiarnia -> bar itp.) + limit max 2 przekasek/barow dziennie\n"
+    "        const snackCount = items.filter(x => info[x.id] && info[x.id].type === 'gastronomia' && info[x.id].subtype !== 'restaurant').length;\n"
+    "        // Zakaz 2 miejsc gastronomicznych pod rzad + limit max 1 lzejczego gastro (snack/bar/bulwar) dziennie\n"
     "        if (prev && info[prev] && info[prev].type === 'gastronomia' && a.type === 'gastronomia') continue;\n"
-    "        if (a.subtype === 'snack' && snackCount >= 2) continue;\n"
+    "        if (a.type === 'gastronomia' && a.subtype !== 'restaurant' && snackCount >= 1) continue;\n"
     "        const startWalk = !prev && p.travel._start && p.travel._start[a.id] !== undefined ? p.travel._start[a.id] : 0;\n"
     "        const walk = prev && p.travel[prev] && p.travel[prev][a.id] !== undefined ? p.travel[prev][a.id] : (prev ? 15 : startWalk);\n"
     "        const start = prev ? t + walk : t;\n"
@@ -676,7 +679,7 @@ nodes = [
      "initialize": "", "finalize": "", "libs": [],
      "func": "// Komenda ze strony: { cmd: 'plan', profile }, { cmd: 'sim', scenario }, { cmd: 'crowd'|'close', id } albo { cmd: 'openmeteo' }.\n"
              "// Wyjscie 1 -> Uzytkownik, wyjscie 2 -> Symulator, wyjscie 3 -> Open-Meteo (prawdziwe API).\n"
-             "const SCENARIOS = ['reset', 'deszcz', 'upal', 'smog', 'wiatr', 'plaza', 'tlok', 'zamkniecie', 'festiwal', 'impreza'];\n"
+             "const SCENARIOS = ['reset', 'deszcz', 'upal', 'mroz', 'smog', 'wiatr', 'plaza', 'tlok', 'zamkniecie', 'festiwal', 'impreza'];\n"
              "let c;\n"
              "try { c = JSON.parse(msg.payload); } catch (e) { return null; }\n"
              "if (c.cmd === 'plan') {\n"
@@ -805,6 +808,12 @@ flows = [n for n in flows if n["id"] not in ui_ids]
 tab_pos = next(i for i, n in enumerate(flows) if n["id"] == "st_tab011") + 1
 flows[tab_pos:tab_pos] = [nodes[0]]
 flows.extend(nodes[1:])
+
+# Usuniecie blokow comment i dlugich opisow info zakladek (dokumentacja jest w .md, Node-RED ma byc czysty)
+flows = [n for n in flows if n.get("type") != "comment"]
+for n in flows:
+    if n.get("type") == "tab":
+        n["info"] = ""
 
 DST.write_text(json.dumps(flows, ensure_ascii=False, indent=4), encoding="utf-8")
 print("OK:", DST, "| wezlow:", len(flows))

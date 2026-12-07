@@ -78,6 +78,14 @@
   .clkbtns .b30:hover { background: #334155; filter: brightness(1.15); }
   .clkbtns .brst { background: #e2e8f0; color: #334155; }
   .clkbtns .brst:hover { background: #cbd5e1; color: #0f172a; }
+  .clkbtns .bwth { background: var(--dane-bg); color: #1e3a8a; }
+  .clkbtns .bwth.on { background: var(--dane); color: #fff; }
+  #wStrip { display: none; grid-template-columns: repeat(auto-fit, minmax(46px, 1fr)); gap: 4px; padding: 6px 8px; background: #f8fafc; border: 1px solid var(--linia); border-radius: 8px; margin-bottom: 6px; flex-shrink: 0; }
+  #wStrip.on { display: grid; }
+  .wh { text-align: center; padding: 4px 2px; border-radius: 6px; background: #fff; border: 1px solid #f1f5f9; font-size: 11px; line-height: 1.25; }
+  .wh.bad { background: #fef2f2; border-color: #fecaca; }
+  .wh b { display: block; font-size: 12px; color: #0f172a; }
+  .wh span { color: var(--szary); font-size: 10px; }
 
   /* Srodek tab 1 */
   #center { display: flex; flex-direction: column; }
@@ -240,10 +248,12 @@
           <button class="b30" id="btnTick30">+30m</button>
           <button id="btnTick">+1h</button>
           <button class="brst" id="btnResetDay">Reset dnia</button>
+          <button class="bwth" id="btnWStrip">🌡️ Prognoza</button>
         </div>
       </div>
       <div id="profileLabel"></div>
     </div>
+    <div id="wStrip"></div>
     <div id="axis"></div>
     <div class="ticks" id="ticks"></div>
 
@@ -301,13 +311,10 @@
     <div class="box">
       <select id="wType">
         <option value="rain_probability:35">🌧️ Mżawka (35%)</option>
-        <option value="rain_probability:70" selected>🌧️ Deszcz (70%)</option>
-        <option value="rain_probability:95">⛈️ Ulewa (95%)</option>
-        <option value="temperature:2">🧥 Zimno (2°C)</option>
-        <option value="temperature:-8">🥶 Silny mróz (-8°C)</option>
+        <option value="rain_probability:85" selected>⛈️ Deszcz / Ulewa (85%)</option>
         <option value="temperature:27">🏖️ Plażowo (27°C)</option>
-        <option value="temperature:31">🔥 Upał (31°C)</option>
-        <option value="temperature:36">🌋 Skwar (36°C)</option>
+        <option value="temperature:33">🔥 Upał (33°C)</option>
+        <option value="temperature:-8">🥶 Mróz (-8°C)</option>
         <option value="pm10:140">🏭 Smog (PM10 140)</option>
         <option value="wind:65">💨 Silny wiatr (65 km/h)</option>
       </select>
@@ -369,8 +376,7 @@ const CATS = [
 const QUICK_SCEN = [
   ['deszcz', '🌧️ Deszcz od 12:00'],
   ['upal', '🔥 Upał 12:00-16:00'],
-  ['tlok', '👥 Tłok w Hali'],
-  ['zamkniecie', '🚧 Zamknięty Żuraw'],
+  ['mroz', '🥶 Mróz od 12:00'],
   ['festiwal', '🎵 Festiwal 14:00-18:00'],
   ['impreza', '🏟️ Impreza 350 m']
 ];
@@ -402,6 +408,12 @@ let map = null, mapLayer = null, routeReq = 0;
 let simMap = null, simLayer = null, simPreview = null, simZonesLayer = null;
 let zoneLat = 54.3488, zoneLon = 18.6535, pickingZone = false;
 let activeWeatherDesc = '', activeClosures = [], activeCrowds = [];
+let lastWeather = {
+  temperature: new Array(24).fill(20),
+  rain_probability: new Array(24).fill(5),
+  wind: new Array(24).fill(10),
+  pm10: new Array(24).fill(30)
+};
 let flashQueue = [], flashRunning = false;
 
 // ---------- Selecty godzin ----------
@@ -485,6 +497,26 @@ $('btnTick').onclick = () => tick(60);
 $('btnResetDay').onclick = () => {
   setClockMin(dayFromMin);
   send({ cmd: 'clock', now: fmtMin(dayFromMin) });
+};
+function renderWeatherStrip() {
+  const fH = Math.floor(dayFromMin / 60), tH = Math.floor(dayToMin / 60);
+  const w = lastWeather;
+  let h = '';
+  for (let hr = fH; hr <= tH && hr < 24; hr++) {
+    const t = Math.round((w.temperature && w.temperature[hr] !== undefined) ? w.temperature[hr] : 20);
+    const r = Math.round((w.rain_probability && w.rain_probability[hr] !== undefined) ? w.rain_probability[hr] : 5);
+    const wi = Math.round((w.wind && w.wind[hr] !== undefined) ? w.wind[hr] : 10);
+    const pm = Math.round((w.pm10 && w.pm10[hr] !== undefined) ? w.pm10[hr] : 30);
+    const isBad = r >= 60 || t >= 30 || t <= -5 || wi >= 50 || pm >= 100;
+    const ico = r >= 60 ? '⛈️' : (r >= 25 ? '🌧️' : (t <= -5 ? '🥶' : (t >= 30 ? '🔥' : (pm >= 100 ? '🏭' : (wi >= 50 ? '💨' : (t <= 4 ? '🧥' : '☀️'))))));
+    h += '<div class="wh' + (isBad ? ' bad' : '') + '"><span>' + pad2(hr) + ':00</span><b>' + ico + ' ' + t + '°</b><span>' + r + '%</span></div>';
+  }
+  $('wStrip').innerHTML = h;
+}
+$('btnWStrip').onclick = () => {
+  const on = $('wStrip').classList.toggle('on');
+  $('btnWStrip').classList.toggle('on', on);
+  if (on) renderWeatherStrip();
 };
 
 // ---------- Mapy ----------
@@ -771,6 +803,10 @@ function onMqtt(m) {
   addLog(from, to, type, d.correlation_id, details(m, d, isSrc), type, m);
 
   if (type === 'alert') onAlert(d.payload);
+  if (m.topic === 'smarttour/src/weather' && d && Array.isArray(d.temperature)) {
+    lastWeather = d;
+    renderWeatherStrip();
+  }
   if (m.topic === 'smarttour/src/events' && Array.isArray(d)) {
     crowdZones = d.filter(e => e.crowd_radius_km && e.lat && e.lon);
     renderMap(replanSeen && prevPlan);
@@ -866,6 +902,7 @@ function renderAxis() {
   for (let hr = fH; hr <= tH; hr += step) th += '<span>' + pad2(hr) + ':00</span>';
   if ((tH - fH) % step !== 0) th += '<span>' + pad2(tH) + ':00</span>';
   $('ticks').innerHTML = th;
+  renderWeatherStrip();
 }
 function renderPlan() {
   renderAxis();
@@ -920,6 +957,7 @@ function renderMetrics() {
 
 renderSliders();
 renderAxis();
+renderWeatherStrip();
 initMap();
 connect();
 </script>
