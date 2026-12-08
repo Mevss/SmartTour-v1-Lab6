@@ -1,0 +1,25 @@
+# SmartTour v1 (lab 6, wariant A + panel): Mosquitto + Node-RED, bez dodatkowych pakietów
+# start: docker compose up    edytor: http://localhost:1880
+name: smarttour-lab6
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2
+    ports:
+      - "1883:1883"
+      - "1880:1880"
+    volumes:
+      - ./mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+  nodered:
+    image: nodered/node-red:4.0
+    network_mode: "service:mosquitto"
+    depends_on: [mosquitto]
+    volumes:
+      - nodered_data:/data
+      - ./:/import:ro
+    entrypoint: ["sh", "-c"]
+    command:
+      - >
+        [ -f /data/.smarttour_imported ] || { cp /import/flows.json /data/flows.json && touch /data/.smarttour_imported; };
+        cd /usr/src/node-red && exec npm --no-update-notifier --no-fund start --cache /data/.npm -- --userDir /data
+volumes:
+  nodered_data:

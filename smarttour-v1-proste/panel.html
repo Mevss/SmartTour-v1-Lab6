@@ -1,0 +1,942 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SmartTour - Gdańsk</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  :root {
+    --dane: #3b82f6; --dane-bg: #f8fafc;
+    --decyzje: #15803d; --decyzje-bg: #f8fafc;
+    --sterowanie: #18181b; --sterowanie-bg: #f8fafc;
+    --otoczenie: #71717a; --otoczenie-bg: #f8fafc;
+    --tlo: #f4f4f5; --karta: #ffffff; --tekst: #18181b; --szary: #71717a; --linia: #e4e4e7; --linia-btn: #d4d4d8;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", system-ui, sans-serif; background: var(--tlo); color: var(--tekst); }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 18px; background: #18181b; color: #fff; }
+  .hleft { display: flex; align-items: center; gap: 18px; }
+  header h1 { margin: 0; font-size: 17px; font-weight: 600; }
+  header h1 span { color: #a1a1aa; font-weight: 400; font-size: 14px; margin-left: 6px; }
+  .tabs { display: flex; gap: 4px; background: #27272a; padding: 3px; border-radius: 7px; }
+  .tabs button { font: inherit; font-size: 12.5px; padding: 5px 12px; border: none; border-radius: 5px; background: transparent; color: #d4d4d8; cursor: pointer; font-weight: 500; }
+  .tabs button.on { background: #ffffff; color: #18181b; font-weight: 600; }
+  .hbar { display: flex; align-items: center; gap: 8px; }
+  #conn { font-size: 12px; padding: 3px 9px; border-radius: 6px; background: #3f3f46; color: #fca5a5; }
+  #conn.ok { background: #27272a; color: #86efac; }
+
+  .view { display: none; padding: 12px; height: calc(100vh - 46px); }
+  .view.on { display: grid; gap: 12px; }
+  #tab-plan.on { grid-template-columns: 220px 1fr 315px; }
+  #tab-sim.on { grid-template-columns: 430px 1fr; }
+
+  section { background: var(--karta); border: 1px solid var(--linia); border-radius: 8px; padding: 13px; overflow: auto; }
+  h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--szary); margin: 0 0 7px; font-weight: 600; }
+  h2:not(:first-child) { margin-top: 14px; }
+
+  /* Kontrolki */
+  .toggle { display: flex; gap: 4px; margin-bottom: 7px; }
+  .toggle button { flex: 1; text-align: center; padding: 6px 5px; font-size: 12.5px; }
+  button, select, input[type=text], input[type=number] { font: inherit; font-size: 12.5px; border: 1px solid var(--linia-btn); background: #fff; color: var(--tekst); border-radius: 6px; padding: 6px 8px; text-align: left; }
+  input[type=number] { width: 100%; }
+  button { cursor: pointer; }
+  button:hover { background: #f4f4f5; border-color: #a1a1aa; }
+  .toggle button.on { background: #18181b; color: #fff; border-color: #18181b; }
+  .sliders { display: grid; gap: 5px; padding: 9px; background: #fafafa; border: 1px solid var(--linia); border-radius: 6px; margin-bottom: 9px; }
+  .srow { display: grid; grid-template-columns: 82px 1fr 26px; align-items: center; gap: 6px; font-size: 12px; color: #3f3f46; }
+  .srow input[type=range] { width: 100%; accent-color: #18181b; cursor: pointer; margin: 0; }
+  .srow span { text-align: right; font-variant-numeric: tabular-nums; color: var(--szary); font-size: 11px; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 7px; }
+  .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-bottom: 7px; }
+  .field { display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: var(--szary); }
+  .chk { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12.5px; margin-bottom: 8px; }
+  .chk label { display: flex; align-items: center; gap: 6px; cursor: pointer; user-select: none; }
+  .chk input { accent-color: #18181b; width: 15px; height: 15px; cursor: pointer; }
+  .chk select { padding: 3px 6px; font-size: 12px; }
+  .primary { width: 100%; background: #18181b; color: #fff; border: 1px solid #18181b; font-weight: 600; text-align: center; padding: 8px; font-size: 13px; }
+  .primary:hover { background: #27272a; border-color: #27272a; }
+  .darkbtn { width: 100%; background: #fff; color: #18181b; border: 1px solid #18181b; text-align: center; font-weight: 600; padding: 6px 8px; }
+  .darkbtn:hover { background: #f4f4f5; }
+  .bluebtn { width: 100%; background: #fff; color: #18181b; border: 1px solid var(--linia-btn); font-weight: 500; text-align: center; margin-top: 6px; }
+  .mutedbtn { width: 100%; margin-top: 6px; text-align: center; color: var(--szary); border-color: var(--linia); }
+  .box { display: grid; gap: 6px; padding: 9px; background: #fafafa; border: 1px solid var(--linia); border-radius: 6px; margin-bottom: 9px; }
+  .scen { display: grid; gap: 5px; }
+  .scen button.last { border-color: #18181b; background: #f4f4f5; font-weight: 600; }
+
+  /* Zegar nad osia czasu */
+  .clkbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 11px; background: #fafafa; border: 1px solid var(--linia); border-radius: 6px; margin-bottom: 6px; }
+  .clkleft { display: flex; align-items: center; gap: 10px; }
+  #clkVal { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; color: #18181b; letter-spacing: .02em; }
+  .clkbtns { display: flex; gap: 5px; }
+  .clkbtns button { font-size: 12px; font-weight: 500; padding: 4px 9px; border-radius: 5px; border: 1px solid var(--linia-btn); background: #fff; color: #18181b; cursor: pointer; }
+  .clkbtns button:hover { background: #f4f4f5; border-color: #a1a1aa; }
+  .clkbtns .bwth.on { background: #18181b; color: #fff; border-color: #18181b; }
+  #wStrip { display: none; grid-template-columns: repeat(auto-fit, minmax(48px, 1fr)); gap: 4px; padding: 6px 8px; background: #fafafa; border: 1px solid var(--linia); border-radius: 6px; margin-bottom: 6px; flex-shrink: 0; }
+  #wStrip.on { display: grid; }
+  .wh { text-align: center; padding: 4px 2px; border-radius: 5px; background: #fff; border: 1px solid var(--linia); font-size: 11px; line-height: 1.3; }
+  .wh.bad { background: #fef2f2; border-color: #fca5a5; }
+  .wh b { display: block; font-size: 12px; color: #18181b; }
+  .wh span { color: var(--szary); font-size: 10px; }
+
+  /* Srodek tab 1 */
+  #center { display: flex; flex-direction: column; }
+  #center > #banner, #center > .clkbar, #center > #axis, #center > .ticks, #center > #metrics { flex-shrink: 0; }
+  #banner { border-radius: 6px; padding: 8px 12px; font-size: 13.5px; line-height: 1.35; background: #fafafa; border: 1px solid var(--linia); color: #3f3f46; margin-bottom: 8px; }
+  #banner.ready { background: #f0fdf4; border-color: #bbf7d0; color: #14532d; }
+  #banner.replan { background: #fefce8; border-color: #fde047; border-left: 3px solid #ca8a04; color: #713f12; }
+  #banner.info { background: #fafafa; border-left: 3px solid #71717a; color: #27272a; }
+  #banner small { display: inline-block; font-size: 10.5px; opacity: .75; margin-right: 8px; text-transform: uppercase; letter-spacing: .05em; font-weight: 600; }
+
+  #bodyGrid { display: grid; grid-template-columns: 56% 1fr; gap: 12px; align-items: stretch; flex: 1; min-height: 0; }
+  #mapWrap { display: flex; flex-direction: column; min-height: 0; }
+  #planWrap { overflow: auto; padding-right: 2px; }
+
+  .maphead { display: flex; justify-content: space-between; align-items: baseline; }
+  #routeInfo, #profileLabel { font-size: 12px; color: var(--szary); }
+  #map { flex: 1; min-height: 420px; border-radius: 6px; border: 1px solid var(--linia); margin: 4px 0 0; background: #e4e4e7; z-index: 1; }
+  #map.offline, #simMap.offline { height: auto; min-height: 0; padding: 14px; text-align: center; font-size: 13px; color: var(--szary); }
+  .pin { width: 24px; height: 24px; border-radius: 50%; color: #fff; font: 700 11px/20px "Segoe UI", sans-serif; text-align: center; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.3); }
+  .pin.in { background: #2563eb; }
+  .pin.out { background: #d97706; }
+  .pin.rest { background: #7c3aed; }
+  .pin.new { box-shadow: 0 0 0 2px #16a34a, 0 1px 4px rgba(0,0,0,.3); }
+  .pin.rem { background: #dc2626; font-size: 11px; opacity: .85; }
+  .pin.cat { width: 10px; height: 10px; background: #71717a; border: 2px solid #fff; opacity: .75; }
+  .pin.simdot { width: 13px; height: 13px; border: 2px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+  .pop-btns { display: flex; gap: 5px; margin-top: 7px; }
+  .pop-btns button { font-size: 11.5px; padding: 4px 8px; border-radius: 5px; background: #fff; border: 1px solid var(--linia-btn); }
+  .pop-btns .b-cl { color: #b91c1c; border-color: #fca5a5; }
+  .pop-hrs { display: flex; align-items: center; gap: 4px; margin-top: 6px; font-size: 11px; color: #52525b; }
+  .pop-hrs select { font-size: 11px; padding: 2px 4px; }
+
+  #axis { position: relative; height: 30px; background: #fafafa; border: 1px solid var(--linia); border-radius: 6px; margin: 4px 0 2px; overflow: hidden; }
+  #axis .seg { position: absolute; top: 4px; bottom: 4px; border-radius: 4px; font-size: 11px; color: #fff; padding: 2px 5px; overflow: hidden; white-space: nowrap; }
+  #axis .seg.in { background: #2563eb; }
+  #axis .seg.out { background: #d97706; }
+  #axis .seg.rest { background: #7c3aed; }
+  #axis .bad { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(45deg, rgba(113,113,122,.16) 0 6px, transparent 6px 12px); border-left: 2px dashed #71717a; }
+  #axis .now { position: absolute; top: 0; bottom: 0; width: 2px; background: #dc2626; z-index: 4; }
+  .ticks { display: flex; justify-content: space-between; font-size: 11px; color: var(--szary); margin-bottom: 8px; }
+
+  #plan { display: grid; grid-template-columns: 1fr; gap: 7px; }
+  .item { padding: 9px 10px; border: 1px solid var(--linia); border-radius: 6px; background: #fff; display: flex; flex-direction: column; gap: 3px; }
+  .item .top { display: flex; justify-content: space-between; align-items: center; gap: 4px; }
+  .item .time { font-variant-numeric: tabular-nums; font-weight: 600; font-size: 12.5px; color: #18181b; }
+  .item .name { font-size: 13.5px; font-weight: 600; line-height: 1.25; }
+  .item .meta { font-size: 11.5px; color: var(--szary); }
+  .item .why { font-size: 11px; color: #52525b; background: #fafafa; border: 1px solid #f4f4f5; border-radius: 4px; padding: 3px 6px; font-family: Consolas, monospace; margin-top: 2px; }
+  .badge { font-size: 10px; font-weight: 600; padding: 1px 6px; border-radius: 4px; text-transform: uppercase; letter-spacing: .03em; }
+  .b-new { background: #dcfce7; color: #166534; }
+  .b-keep { background: #f4f4f5; color: #71717a; }
+  .b-moved { background: #dbeafe; color: #1e40af; }
+  .b-removed { background: #fee2e2; color: #991b1b; }
+  .b-past { background: #e4e4e7; color: #52525b; }
+  .item.new { border-color: #86efac; background: #f0fdf4; }
+  .item.past { opacity: .65; background: #fafafa; }
+  .item.removed { opacity: .55; text-decoration: line-through; border-style: dashed; }
+  #empty { grid-column: 1 / -1; color: var(--szary); padding: 20px; text-align: center; border: 1px dashed var(--linia-btn); border-radius: 6px; font-size: 13px; }
+
+  #metrics { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 8px; }
+  .metric { background: #fafafa; border: 1px solid var(--linia); border-radius: 6px; padding: 6px 8px; }
+  .metric b { display: block; font-size: 15px; }
+  .metric span { font-size: 11px; color: var(--szary); }
+
+  /* Prawa kolumna */
+  .layer { border-radius: 6px; padding: 6px 8px 7px; margin-bottom: 6px; background: #fafafa; border: 1px solid var(--linia); border-left-width: 3px; }
+  .layer > div:first-child { font-size: 10px; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 4px; font-weight: 600; color: var(--szary); }
+  .lamps { display: flex; flex-wrap: wrap; gap: 5px; }
+  .lamp { font-size: 11.5px; padding: 3px 7px; border-radius: 5px; background: #fff; border: 1px solid var(--linia); color: #3f3f46; display: flex; align-items: center; gap: 5px; transition: border-color .25s, background .25s; }
+  .lamp::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #d4d4d8; transition: background .25s; }
+  .lamp.flash::before { background: #18181b; }
+  .lamp.flash { border-color: #18181b; background: #f4f4f5; color: #18181b; font-weight: 600; }
+  .l-dane { border-left-color: #3b82f6; }
+  .l-decyzje { border-left-color: #16a34a; }
+  .l-sterowanie { border-left-color: #ea580c; }
+  .l-otoczenie { border-left-color: #a1a1aa; }
+  #count { font-size: 12.5px; margin: 8px 0; color: #52525b; }
+  #count b { font-size: 17px; color: #18181b; }
+  #log { font-family: Consolas, monospace; font-size: 11.5px; }
+  #log > div { padding: 5px 5px; border-bottom: 1px solid #f4f4f5; cursor: pointer; }
+  #log > div:hover { background: #fafafa; }
+  #log > div.fresh { background: #fefce8; }
+  #log .lhead { display: grid; grid-template-columns: 1fr auto; gap: 6px; }
+  #log .ty { font-size: 10px; padding: 1px 5px; border-radius: 4px; background: #f4f4f5; color: #52525b; height: fit-content; }
+  #log .ty.alert, #log .ty.replan { background: #fef9c3; color: #854d0e; }
+  #log .ty.plan, #log .ty.notify { background: #dcfce7; color: #166534; }
+  #log .det { color: var(--szary); font-size: 10.5px; }
+  #log pre.raw { display: none; margin: 5px 0 2px; padding: 6px; background: #18181b; color: #e4e4e7; border-radius: 5px; font-size: 10.5px; overflow: auto; max-height: 240px; white-space: pre-wrap; word-break: break-word; }
+  #log > div.open pre.raw { display: block; }
+
+  /* Tab 2: szeroka mapa symulatora + podsumowanie zdarzen dnia */
+  #simMapSec { display: flex; flex-direction: column; }
+  .simtop { width: 100%; display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+  #simCoords { font-family: Consolas, monospace; font-size: 12px; color: var(--szary); }
+  #simMap { width: 100%; flex: 1; min-height: 430px; border-radius: 6px; border: 1px solid var(--linia); background: #e4e4e7; z-index: 1; }
+  #simMap.picking { cursor: crosshair; outline: 2px solid #dc2626; }
+  .pickbtn.on { background: #18181b; border-color: #18181b; color: #fff; font-weight: 600; }
+  .legend { display: flex; gap: 14px; font-size: 12px; color: var(--szary); margin-top: 8px; }
+  .legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+  #evSummary { margin-top: 10px; padding: 9px 11px; background: #fafafa; border: 1px solid var(--linia); border-radius: 6px; }
+  #evSummary h3 { margin: 0 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--szary); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; padding: 3px 8px; border-radius: 5px; background: #fff; border: 1px solid var(--linia-btn); color: #27272a; }
+  .chip.z { border-color: #fca5a5; color: #991b1b; }
+  .chip.w { border-color: #bfdbfe; color: #1e3a8a; }
+  .chip button { border: none; background: transparent; padding: 0 2px; color: inherit; font-weight: 700; cursor: pointer; font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="hleft">
+    <h1>SmartTour <span>Gdańsk</span></h1>
+    <div class="tabs">
+      <button class="on" data-tab="plan">Plan dnia</button>
+      <button data-tab="sim">Konfiguracja i Symulator</button>
+    </div>
+  </div>
+  <div class="hbar">
+    <div id="conn">łączenie...</div>
+  </div>
+</header>
+
+<!-- TAB 1: PLAN DNIA -->
+<div class="view on" id="tab-plan">
+  <section>
+    <h2>Profil</h2>
+    <div class="toggle">
+      <button data-profile="rodzina" class="on">Rodzina</button>
+      <button data-profile="para">Para</button>
+    </div>
+    <h2>Transport</h2>
+    <div class="toggle">
+      <button data-transport="walk" class="on">Pieszo</button>
+      <button data-transport="bike">Rower</button>
+      <button data-transport="car">Auto</button>
+    </div>
+    <button class="primary" id="btnPlanQuick">Zaplanuj dzień</button>
+
+    <h2>Szybkie zdarzenia</h2>
+    <div class="scen" id="scenQuick"></div>
+    <button class="bluebtn" id="btnOpenMeteoQuick">Open-Meteo</button>
+    <button class="mutedbtn" id="btnResetQuick">Reset</button>
+    <button class="mutedbtn" id="btnGoSim">Więcej opcji &rarr;</button>
+  </section>
+
+  <section id="center">
+    <div id="banner"><small>Status</small>Wybierz opcje i zaplanuj dzień.</div>
+    <div class="clkbar">
+      <div class="clkleft">
+        <span id="clkVal">10:00</span>
+        <div class="clkbtns">
+          <button class="b30" id="btnTick30">+30m</button>
+          <button id="btnTick">+1h</button>
+          <button class="brst" id="btnResetDay">Reset dnia</button>
+          <button class="bwth" id="btnWStrip">Prognoza</button>
+        </div>
+      </div>
+      <div id="profileLabel"></div>
+    </div>
+    <div id="wStrip"></div>
+    <div id="axis"></div>
+    <div class="ticks" id="ticks"></div>
+
+    <div id="bodyGrid">
+      <div id="mapWrap">
+        <div class="maphead"><h2>Mapa</h2><div id="routeInfo"></div></div>
+        <div id="map"></div>
+      </div>
+      <div id="planWrap">
+        <div id="plan"><div id="empty">Brak planu</div></div>
+      </div>
+    </div>
+    <div id="metrics"></div>
+  </section>
+
+  <section>
+    <h2>Agenci</h2>
+    <div class="layer l-sterowanie"><div>Sterowanie</div><div class="lamps"><span class="lamp" id="a-coordinator">Koordynator</span><span class="lamp" id="a-monitor">Monitor</span></div></div>
+    <div class="layer l-decyzje"><div>Decyzje</div><div class="lamps"><span class="lamp" id="a-recommend">Rekomendacje</span><span class="lamp" id="a-planner">Planowanie</span></div></div>
+    <div class="layer l-dane"><div>Dane</div><div class="lamps"><span class="lamp" id="a-profile">Profil</span><span class="lamp" id="a-weather">Pogoda</span><span class="lamp" id="a-attractions">Atrakcje</span><span class="lamp" id="a-crowd">Tłum</span></div></div>
+    <div class="layer l-otoczenie"><div>Otoczenie</div><div class="lamps"><span class="lamp" id="a-user">Użytkownik</span><span class="lamp" id="a-simulator">Symulator</span></div></div>
+    <div id="count">Wiadomości: <b id="cnt">0</b></div>
+    <h2>Ruch MQTT</h2>
+    <div id="log"></div>
+  </section>
+</div>
+
+<!-- TAB 2: KONFIGURACJA I SYMULATOR -->
+<div class="view" id="tab-sim">
+  <section>
+    <h2>Profil i wagi</h2>
+    <div class="toggle">
+      <button data-profile="rodzina" class="on">Rodzina</button>
+      <button data-profile="para">Para</button>
+    </div>
+    <div class="sliders" id="sliders"></div>
+
+    <h2>Parametry dnia</h2>
+    <div class="toggle">
+      <button data-transport="walk" class="on">Pieszo</button>
+      <button data-transport="bike">Rower</button>
+      <button data-transport="car">Auto</button>
+    </div>
+    <div class="row2">
+      <label class="field">Od<select id="dayFrom"></select></label>
+      <label class="field">Do<select id="dayTo"></select></label>
+    </div>
+    <div class="chk">
+      <label><input type="checkbox" id="chkLunch" checked> Obiad ok.</label>
+      <select id="lunchHour"></select>
+    </div>
+    <button class="primary" id="btnPlanFull">Zaplanuj dzień i pokaż plan</button>
+
+    <h2>Pogoda</h2>
+    <div class="box">
+      <select id="wType">
+        <option value="rain_probability:35">Mżawka (35%)</option>
+        <option value="rain_probability:85" selected>Deszcz / Ulewa (85%)</option>
+        <option value="temperature:27">Plażowo (27°C)</option>
+        <option value="temperature:33">Upał (33°C)</option>
+        <option value="temperature:-8">Mróz (-8°C)</option>
+        <option value="pm10:140">Smog (PM10 140)</option>
+        <option value="wind:65">Silny wiatr (65 km/h)</option>
+      </select>
+      <div class="row2" style="margin:0">
+        <label class="field">Od<select id="wFrom"></select></label>
+        <label class="field">Do<select id="wTo"></select></label>
+      </div>
+      <button class="darkbtn" id="btnWeather">Zastosuj pogodę</button>
+      <button class="bluebtn" id="btnOpenMeteo" style="margin:0">Pobierz z Open-Meteo</button>
+    </div>
+
+    <h2>Strefy imprezy / tłoku</h2>
+    <div class="box">
+      <input type="text" id="zName" value="Impreza na Długim Targu" placeholder="Nazwa wydarzenia">
+      <div class="row3" style="margin:0">
+        <label class="field">Promień (m)
+          <input type="number" id="zRad" value="350" min="100" max="3000" step="50">
+        </label>
+        <label class="field">Od<select id="zFrom"></select></label>
+        <label class="field">Do<select id="zTo"></select></label>
+      </div>
+      <div class="row2" style="margin:0">
+        <button class="pickbtn" id="btnPickZone" style="text-align:center">Wskaż na mapie</button>
+        <button class="darkbtn" id="btnZone">Dodaj strefę</button>
+      </div>
+    </div>
+    <button class="mutedbtn" id="btnReset">Reset zdarzeń</button>
+  </section>
+
+  <section id="simMapSec">
+    <div class="simtop">
+      <h2>Mapa miejsc (72) i stref</h2>
+      <div id="simCoords">Długi Targ (54.3488, 18.6535)</div>
+    </div>
+    <div id="simMap"></div>
+    <div class="legend">
+      <span><i class="dot" style="background:#2563eb"></i> pod dachem</span>
+      <span><i class="dot" style="background:#f59e0b"></i> plener</span>
+      <span><i class="dot" style="background:#9333ea"></i> restauracja</span>
+      <span><i class="dot" style="background:#dc2626"></i> strefa tłoku</span>
+    </div>
+    <div id="evSummary">
+      <h3>Aktywne zdarzenia dnia</h3>
+      <div class="chips" id="evChips"><span style="font-size:12px;color:#64748b">Brak aktywnych zdarzeń (pogodnie).</span></div>
+    </div>
+  </section>
+</div>
+
+<script>
+const INITIAL_CATALOG = [{"id": "dlugi_targ", "name": "Długi Targ", "type": "historia", "subtype": null, "indoor": false, "lat": 54.3486, "lon": 18.6532}, {"id": "bazylika", "name": "Bazylika Mariacka", "type": "historia", "subtype": null, "indoor": true, "lat": 54.3499, "lon": 18.6533}, {"id": "zuraw", "name": "Żuraw", "type": "historia", "subtype": null, "indoor": true, "lat": 54.3505, "lon": 18.6575}, {"id": "muzeum_iiws", "name": "Muzeum II Wojny Światowej", "type": "historia", "subtype": null, "indoor": true, "lat": 54.356, "lon": 18.66}, {"id": "ecs", "name": "Europejskie Centrum Solidarności", "type": "historia", "subtype": null, "indoor": true, "lat": 54.3613, "lon": 18.6494}, {"id": "westerplatte", "name": "Westerplatte", "type": "historia", "subtype": null, "indoor": false, "lat": 54.4067, "lon": 18.6713}, {"id": "plaza_brzezno", "name": "Plaża Brzeźno", "type": "plaza", "subtype": null, "indoor": false, "lat": 54.413, "lon": 18.623}, {"id": "park_oliwski", "name": "Park Oliwski", "type": "natura", "subtype": null, "indoor": false, "lat": 54.4105, "lon": 18.561}, {"id": "hala_targowa", "name": "Hala Targowa", "type": "gastronomia", "subtype": null, "indoor": true, "lat": 54.3525, "lon": 18.6517}, {"id": "muzeum_narodowe", "name": "Muzeum Narodowe", "type": "sztuka", "subtype": null, "indoor": true, "lat": 54.3443, "lon": 18.6468}, {"id": "hevelianum", "name": "Hevelianum (Góra Gradowa)", "type": "rozrywka", "subtype": null, "indoor": true, "lat": 54.3578, "lon": 18.6416}, {"id": "muzeum_bursztynu", "name": "Muzeum Bursztynu (Wielki Młyn)", "type": "sztuka", "subtype": null, "indoor": true, "lat": 54.3547, "lon": 18.6502}, {"id": "katedra_oliwska", "name": "Katedra Oliwska", "type": "historia", "subtype": null, "indoor": true, "lat": 54.4112, "lon": 18.559}, {"id": "zoo_oliwa", "name": "Gdański Ogród Zoologiczny", "type": "natura", "subtype": null, "indoor": false, "lat": 54.4126, "lon": 18.5326}, {"id": "plaza_stogi", "name": "Plaża Stogi", "type": "plaza", "subtype": null, "indoor": false, "lat": 54.3775, "lon": 18.7235}, {"id": "stocznia_100cznia", "name": "100cznia (Stocznia)", "type": "gastronomia", "subtype": null, "indoor": false, "lat": 54.3652, "lon": 18.6484}, {"id": "ambersky", "name": "Koło widokowe AmberSky", "type": "rozrywka", "subtype": null, "indoor": false, "lat": 54.3519, "lon": 18.6597}, {"id": "dwor_artusa", "name": "Dwór Artusa", "type": "sztuka", "subtype": null, "indoor": true, "lat": 54.3489, "lon": 18.6535}, {"id": "ulica_mariacka", "name": "Ulica Mariacka", "type": "sztuka", "subtype": null, "indoor": false, "lat": 54.3496, "lon": 18.6552}, {"id": "wyspa_spichrzow", "name": "Wyspa Spichrzów (bulwar)", "type": "gastronomia", "subtype": null, "indoor": false, "lat": 54.348, "lon": 18.6572}, {"id": "filharmonia_olowianka", "name": "Filharmonia Bałtycka", "type": "rozrywka", "subtype": null, "indoor": true, "lat": 54.3524, "lon": 18.6593}, {"id": "park_motlawa", "name": "Bastion Żubr (Park nad Motławą)", "type": "natura", "subtype": null, "indoor": false, "lat": 54.3422, "lon": 18.655}, {"id": "ratusz_glowny", "name": "Ratusz Głównego Miasta", "type": "historia", "subtype": null, "indoor": true, "lat": 54.3488, "lon": 18.6528}, {"id": "kosciol_katarzyny", "name": "Kościół św. Katarzyny", "type": "historia", "subtype": null, "indoor": true, "lat": 54.354, "lon": 18.6508}, {"id": "rest_gdanska", "name": "Restauracja Gdańska", "type": "gastronomia", "subtype": "restaurant", "indoor": true, "lat": 54.349, "lon": 18.6512}, {"id": "gdanski_bowke", "name": "Gdański Bowke", "type": "gastronomia", "subtype": "restaurant", "indoor": true, "lat": 54.3507, "lon": 18.657}, {"id": "goldwasser", "name": "Restauracja Goldwasser", "type": "gastronomia", "subtype": "restaurant", "indoor": true, "lat": 54.3495, "lon": 18.6573}, {"id": "piwna_47", "name": "Piwna 47", "type": "gastronomia", "subtype": "restaurant", "indoor": true, "lat": 54.3498, "lon": 18.6505}, {"id": "mercato", "name": "Restauracja Mercato", "type": "gastronomia", "subtype": "restaurant", "indoor": true, "lat": 54.3526, "lon": 18.6578}, {"id": "rest_oliwa", "name": "Tu Można Marzyć (Oliwa)", "type": "gastronomia", "subtype": "restaurant", "indoor": true, "lat": 54.4095, "lon": 18.5625}, {"id": "slony_spichlerz", "name": "Słony Spichlerz (Food Hall)", "type": "gastronomia", "subtype": "snack", "indoor": true, "lat": 54.3485, "lon": 18.6565}, {"id": "bar_pod_ryba", "name": "Bar Pod Rybą", "type": "gastronomia", "subtype": "snack", "indoor": true, "lat": 54.3496, "lon": 18.6518}, {"id": "drukarnia_kawa", "name": "Drukarnia Kawiarnia", "type": "gastronomia", "subtype": "snack", "indoor": true, "lat": 54.3494, "lon": 18.6545}, {"id": "flisak_76", "name": "Flisak 76 (Koktajlbar)", "type": "gastronomia", "subtype": "snack", "indoor": true, "lat": 54.3492, "lon": 18.6558}, {"id": "montownia_food", "name": "Montownia Food Hall", "type": "gastronomia", "subtype": "snack", "indoor": true, "lat": 54.3618, "lon": 18.653}, {"id": "dom_uphagena", "name": "Dom Uphagena", "type": "historia", "subtype": null, "indoor": true, "lat": 54.3484, "lon": 18.6498}, {"id": "muzeum_morskie", "name": "Narodowe Muzeum Morskie", "type": "historia", "subtype": null, "indoor": true, "lat": 54.3512, "lon": 18.6589}, {"id": "park_reagana", "name": "Park im. Ronalda Reagana", "type": "natura", "subtype": null, "indoor": false, "lat": 54.4105, "lon": 18.61}, {"id": "molo_brzezno", "name": "Molo w Brzeźnie", "type": "plaza", "subtype": null, "indoor": false, "lat": 54.4148, "lon": 18.6258}, {"id": "papugarnia", "name": "Papugarnia Gdańsk", "type": "rozrywka", "subtype": null, "indoor": true, "lat": 54.3712, "lon": 18.612}, {"id": "garnizon_wrzeszcz", "name": "Garnizon Kultury (Wrzeszcz)", "type": "rozrywka", "subtype": null, "indoor": true, "lat": 54.3847, "lon": 18.6004}, {"id": "ul_wajdeloty", "name": "Ulica Wajdeloty (Wrzeszcz)", "type": "gastronomia", "subtype": "snack", "indoor": false, "lat": 54.3806, "lon": 18.6102}, {"id": "park_kuzniczki", "name": "Park Kuźniczki (Wrzeszcz)", "type": "natura", "subtype": null, "indoor": false, "lat": 54.3801, "lon": 18.6068}, {"id": "browar_gdanski", "name": "Browar Gdański (Wrzeszcz)", "type": "gastronomia", "subtype": "restaurant", "indoor": true, "lat": 54.3822, "lon": 18.6088}, {"id": "wzgorze_pacholek", "name": "Wzgórze Pachołek (wieża)", "type": "natura", "subtype": null, "indoor": false, "lat": 54.4092, "lon": 18.5494}, {"id": "palac_opatow", "name": "Pałac Opatów (Oliwa)", "type": "sztuka", "subtype": null, "indoor": true, "lat": 54.411, "lon": 18.5608}, {"id": "oliwski_ratusz", "name": "Oliwski Ratusz Kultury", "type": "sztuka", "subtype": null, "indoor": true, "lat": 54.4084, "lon": 18.5622}, {"id": "murale_zaspa", "name": "Szlak Murali na Zaspie", "type": "sztuka", "subtype": null, "indoor": false, "lat": 54.3945, "lon": 18.6015}, {"id": "plaza_jelitkowo", "name": "Plaża Jelitkowo", "type": "plaza", "subtype": null, "indoor": false, "lat": 54.4265, "lon": 18.596}, {"id": "park_jelitkowski", "name": "Park Jelitkowski", "type": "natura", "subtype": null, "indoor": false, "lat": 54.424, "lon": 18.5915}, {"id": "bar_przystan", "name": "Bar nad morzem (Jelitkowo)", "type": "gastronomia", "subtype": "snack", "indoor": false, "lat": 54.4258, "lon": 18.595}, {"id": "ul_elektrykow", "name": "Ulica Elektryków (Stocznia)", "type": "rozrywka", "subtype": null, "indoor": false, "lat": 54.3645, "lon": 18.6512}, {"id": "zuraw_m3", "name": "Punkt widokowy Żuraw M3", "type": "rozrywka", "subtype": null, "indoor": false, "lat": 54.3662, "lon": 18.6535}, {"id": "sala_bhp", "name": "Historyczna Sala BHP", "type": "historia", "subtype": null, "indoor": true, "lat": 54.3622, "lon": 18.6502}, {"id": "park_orunski", "name": "Park Oruński", "type": "natura", "subtype": null, "indoor": false, "lat": 54.3248, "lon": 18.6275}, {"id": "csw_laznia", "name": "CSW Łaźnia (Dolne Miasto)", "type": "sztuka", "subtype": null, "indoor": true, "lat": 54.3435, "lon": 18.6658}, {"id": "latarnia_nowy_port", "name": "Latarnia Morska (Nowy Port)", "type": "historia", "subtype": null, "indoor": true, "lat": 54.4073, "lon": 18.6627}, {"id": "twierdza_wisloujscie", "name": "Twierdza Wisłoujście", "type": "historia", "subtype": null, "indoor": false, "lat": 54.3958, "lon": 18.6798}, {"id": "gdanska_galeria_miejska", "name": "Gdańska Galeria Miejska", "type": "sztuka", "subtype": null, "indoor": true, "lat": 54.3492, "lon": 18.6524}, {"id": "teatr_szekspirowski", "name": "Gdański Teatr Szekspirowski", "type": "sztuka", "subtype": null, "indoor": true, "lat": 54.3474, "lon": 18.6476}, {"id": "spichlerz_blekitny", "name": "Spichlerz Błękitny Baranek", "type": "historia", "subtype": null, "indoor": true, "lat": 54.3467, "lon": 18.6579}, {"id": "wielka_zbrojownia", "name": "Wielka Zbrojownia (ASP)", "type": "sztuka", "subtype": null, "indoor": true, "lat": 54.3502, "lon": 18.6487}, {"id": "kuznia_wodna_oliwa", "name": "Kuźnia Wodna w Oliwie", "type": "historia", "subtype": null, "indoor": true, "lat": 54.4158, "lon": 18.5465}, {"id": "taras_olivia_star", "name": "Olivia Star (taras 32. piętro)", "type": "rozrywka", "subtype": null, "indoor": true, "lat": 54.4032, "lon": 18.5705}, {"id": "stadion_polsat_plus", "name": "Polsat Plus Arena (Fun Arena)", "type": "rozrywka", "subtype": null, "indoor": true, "lat": 54.3901, "lon": 18.6403}, {"id": "plaza_sobieszewo", "name": "Plaża Sobieszewo (Ptasi Raj)", "type": "plaza", "subtype": null, "indoor": false, "lat": 54.3545, "lon": 18.818}, {"id": "gorka_siedlecka", "name": "Park Bema / Góra Gradowa Zach.", "type": "natura", "subtype": null, "indoor": false, "lat": 54.3555, "lon": 18.6345}, {"id": "fino_restauracja", "name": "Restauracja Fino (Śródmieście)", "type": "gastronomia", "subtype": "restaurant", "indoor": true, "lat": 54.3521, "lon": 18.6515}, {"id": "rest_canis", "name": "Restauracja Canis (ul. Ogarna)", "type": "gastronomia", "subtype": "restaurant", "indoor": true, "lat": 54.3477, "lon": 18.6519}, {"id": "rest_ping_pong", "name": "Ping Pong (Garnizon Wrzeszcz)", "type": "gastronomia", "subtype": "restaurant", "indoor": true, "lat": 54.3842, "lon": 18.6012}, {"id": "kawiarnia_le_delice", "name": "Le Délice (Kawiarnia Oliwa)", "type": "gastronomia", "subtype": "snack", "indoor": true, "lat": 54.4079, "lon": 18.5635}, {"id": "pub_jozef_k", "name": "Józef K. (ul. Piwna)", "type": "gastronomia", "subtype": "snack", "indoor": true, "lat": 54.3497, "lon": 18.6511}];
+const PRESETS = {
+  rodzina: { historia: 0.8, sztuka: 0.5, natura: 0.6, plaza: 0.5, gastronomia: 0.6, rozrywka: 0.4 },
+  para:    { historia: 0.5, sztuka: 0.7, natura: 0.5, plaza: 0.8, gastronomia: 0.8, rozrywka: 0.9 }
+};
+const CATS = [
+  ['historia', 'Historia'], ['sztuka', 'Sztuka'], ['natura', 'Natura'],
+  ['plaza', 'Plaża'], ['gastronomia', 'Gastronomia'], ['rozrywka', 'Rozrywka']
+];
+const QUICK_SCEN = [
+  ['deszcz', 'Deszcz od 12:00'],
+  ['upal', 'Upał 12:00-16:00'],
+  ['mroz', 'Mróz od 12:00'],
+  ['festiwal', 'Festiwal 14:00-18:00'],
+  ['impreza', 'Impreza 350 m']
+];
+const NAMES = { user: 'Użytkownik', simulator: 'Symulator', coordinator: 'Koordynator', monitor: 'Monitor', profile: 'Profil',
+  weather: 'Pogoda', attractions: 'Atrakcje', crowd: 'Tłum', recommend: 'Rekomendacje', planner: 'Planowanie' };
+const SRC_TO = { weather: 'weather', crowd: 'crowd', closures: 'attractions', events: 'attractions' };
+const TYPES = { historia: 'historia', sztuka: 'sztuka', natura: 'natura', plaza: 'plaża', gastronomia: 'gastronomia', rozrywka: 'rozrywka' };
+const ALERTS = { rain: 'deszcz', heat: 'upał', cold: 'mróz', smog: 'smog', wind: 'wiatr', beach: 'pogoda plażowa', crowd: 'tłok', crowd_zone: 'strefa tłoku', closed: 'zamknięcie', event: 'wydarzenie' };
+const TR_LABEL = { walk: 'pieszo', bike: 'rower', car: 'auto' };
+const OSRM_PROF = { walk: 'foot', bike: 'bike', car: 'driving' };
+const $ = id => document.getElementById(id);
+const toMin = s => Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5));
+const pad2 = n => String(n).padStart(2, '0');
+const fmtMin = m => pad2(Math.floor(m / 60)) + ':' + pad2(m % 60);
+
+let profile = 'rodzina';
+let weights = Object.assign({}, PRESETS.rodzina);
+let transport = 'walk';
+let nowMin = 10 * 60;
+let dayFromMin = 10 * 60, dayToMin = 18 * 60;
+let plan = null, prevPlan = null;
+let replanSeen = false;
+let badWindows = [];
+let crowdZones = [];
+let count = 0;
+let alertTimer = null;
+let ws;
+let map = null, mapLayer = null, routeReq = 0;
+let simMap = null, simLayer = null, simPreview = null, simZonesLayer = null;
+let zoneLat = 54.3488, zoneLon = 18.6535, pickingZone = false;
+let activeWeatherDesc = '', activeClosures = [], activeCrowds = [];
+let lastWeather = {
+  temperature: new Array(24).fill(20),
+  rain_probability: new Array(24).fill(5),
+  wind: new Array(24).fill(10),
+  pm10: new Array(24).fill(30)
+};
+let flashQueue = [], flashRunning = false;
+
+// ---------- Selecty godzin ----------
+function fillHours(sel, minH, maxH, def, anyLabel) {
+  let h = anyLabel ? '<option value="">' + anyLabel + '</option>' : '';
+  for (let i = minH; i <= maxH; i++) h += '<option value="' + i + '"' + (i === def ? ' selected' : '') + '>' + pad2(i) + ':00</option>';
+  sel.innerHTML = h;
+}
+function syncLunchHours() {
+  const fh = Number($('dayFrom').value), th = Number($('dayTo').value);
+  const prev = Number($('lunchHour').value) || 13;
+  const lo = Math.min(fh + 1, th - 1), hi = Math.max(lo, th - 1);
+  const def = Math.max(lo, Math.min(hi, prev));
+  fillHours($('lunchHour'), lo, hi, def);
+}
+fillHours($('dayFrom'), 8, 16, 10);
+fillHours($('dayTo'), 13, 22, 18);
+syncLunchHours();
+$('dayFrom').onchange = syncLunchHours;
+$('dayTo').onchange = syncLunchHours;
+fillHours($('wFrom'), 8, 22, 12);
+fillHours($('wTo'), 9, 23, 18);
+fillHours($('zFrom'), 8, 22, -1, 'Teraz');
+fillHours($('zTo'), 9, 23, -1, 'Teraz');
+$('chkLunch').onchange = () => { $('lunchHour').disabled = !$('chkLunch').checked; };
+
+// ---------- Przelaczanie tabow ----------
+function switchTab(name) {
+  document.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === name));
+  $('tab-plan').classList.toggle('on', name === 'plan');
+  $('tab-sim').classList.toggle('on', name === 'sim');
+  setTimeout(() => {
+    if (name === 'plan' && map) map.invalidateSize();
+    if (name === 'sim') {
+      if (!simMap) initSimMap();
+      if (simMap) { simMap.invalidateSize(); renderSimPreview(); }
+    }
+  }, 60);
+}
+document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => switchTab(b.dataset.tab));
+$('btnGoSim').onclick = () => switchTab('sim');
+
+// ---------- Suwaki profilu ----------
+function renderSliders() {
+  $('sliders').innerHTML = CATS.map(([k, lbl]) =>
+    '<div class="srow"><label>' + lbl + '</label>' +
+    '<input type="range" min="0" max="1" step="0.1" value="' + weights[k] + '" data-w="' + k + '">' +
+    '<span id="wv-' + k + '">' + weights[k].toFixed(1) + '</span></div>'
+  ).join('');
+  document.querySelectorAll('[data-w]').forEach(inp => inp.oninput = () => {
+    const k = inp.dataset.w;
+    weights[k] = Number(inp.value);
+    $('wv-' + k).textContent = weights[k].toFixed(1);
+    profile = 'własny';
+    document.querySelectorAll('[data-profile]').forEach(x => x.classList.remove('on'));
+  });
+}
+
+// ---------- Zegar reczny ----------
+function setClockMin(m) {
+  nowMin = Math.max(dayFromMin, Math.min(dayToMin, m));
+  $('clkVal').textContent = fmtMin(nowMin);
+  renderAxis();
+  if (plan) renderPlanCards(false);
+}
+function tick(delta) {
+  if (nowMin >= dayToMin) return;
+  setClockMin(nowMin + delta);
+  send({ cmd: 'clock', now: fmtMin(nowMin) });
+}
+$('btnTick30').onclick = () => tick(30);
+$('btnTick').onclick = () => tick(60);
+$('btnResetDay').onclick = () => {
+  setClockMin(dayFromMin);
+  send({ cmd: 'clock', now: fmtMin(dayFromMin) });
+};
+function renderWeatherStrip() {
+  const fH = Math.floor(dayFromMin / 60), tH = Math.floor(dayToMin / 60);
+  const w = lastWeather;
+  let h = '';
+  for (let hr = fH; hr <= tH && hr < 24; hr++) {
+    const t = Math.round((w.temperature && w.temperature[hr] !== undefined) ? w.temperature[hr] : 20);
+    const r = Math.round((w.rain_probability && w.rain_probability[hr] !== undefined) ? w.rain_probability[hr] : 5);
+    const wi = Math.round((w.wind && w.wind[hr] !== undefined) ? w.wind[hr] : 10);
+    const pm = Math.round((w.pm10 && w.pm10[hr] !== undefined) ? w.pm10[hr] : 30);
+    const isBad = r >= 60 || t >= 30 || t <= -5 || wi >= 50 || pm >= 100;
+    h += '<div class="wh' + (isBad ? ' bad' : '') + '"><span>' + pad2(hr) + ':00</span><b>' + t + '°C</b><span>' + r + '%</span></div>';
+  }
+  $('wStrip').innerHTML = h;
+}
+$('btnWStrip').onclick = () => {
+  const on = $('wStrip').classList.toggle('on');
+  $('btnWStrip').classList.toggle('on', on);
+  if (on) renderWeatherStrip();
+};
+
+// ---------- Mapy ----------
+function initMap() {
+  if (typeof L === 'undefined') {
+    $('map').className = 'offline'; $('map').textContent = 'Mapa niedostępna offline.';
+    return;
+  }
+  map = L.map('map', { zoomControl: true }).setView([54.355, 18.653], 13);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '&copy; OpenStreetMap' }).addTo(map);
+  mapLayer = L.layerGroup().addTo(map);
+}
+function initSimMap() {
+  if (typeof L === 'undefined') {
+    $('simMap').className = 'offline'; $('simMap').textContent = 'Mapa niedostępna offline.';
+    return;
+  }
+  simMap = L.map('simMap', { zoomControl: true }).setView([54.368, 18.635], 12);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '&copy; OpenStreetMap' }).addTo(simMap);
+  simLayer = L.layerGroup().addTo(simMap);
+  simZonesLayer = L.layerGroup().addTo(simMap);
+  simPreview = L.layerGroup().addTo(simMap);
+  renderSimCatalog();
+  renderSimZones();
+  simMap.on('click', e => {
+    if (!pickingZone) return;
+    zoneLat = Number(e.latlng.lat.toFixed(4));
+    zoneLon = Number(e.latlng.lng.toFixed(4));
+    $('simCoords').textContent = 'wybrany punkt: ' + zoneLat + ', ' + zoneLon;
+    renderSimPreview();
+  });
+}
+function setPicking(on) {
+  pickingZone = on;
+  $('btnPickZone').classList.toggle('on', on);
+  $('btnPickZone').textContent = on ? 'Kliknij na mapie...' : 'Wskaż na mapie';
+  if ($('simMap')) $('simMap').classList.toggle('picking', on);
+  if (on) renderSimPreview();
+  else if (simPreview) simPreview.clearLayers();
+}
+$('btnPickZone').onclick = () => setPicking(!pickingZone);
+function renderSimPreview() {
+  if (!simPreview) return;
+  simPreview.clearLayers();
+  if (!pickingZone) return;
+  const rad = Math.max(100, Math.min(3000, Number($('zRad').value) || 350));
+  L.circle([zoneLat, zoneLon], {
+    radius: rad, color: '#ea580c', weight: 2, fillColor: '#fb923c', fillOpacity: 0.2, dashArray: '4 4'
+  }).addTo(simPreview);
+}
+function renderSimZones() {
+  if (!simZonesLayer) return;
+  simZonesLayer.clearLayers();
+  crowdZones.forEach(z => {
+    L.circle([z.lat, z.lon], {
+      radius: z.crowd_radius_km * 1000, color: '#dc2626', weight: 2, fillColor: '#ef4444', fillOpacity: 0.18, dashArray: '6 4'
+    }).bindPopup('<b>' + esc(z.name) + '</b><br>Promień ' + Math.round(z.crowd_radius_km * 1000) + ' m' + (z.from ? ' (' + z.from + '-' + z.to + ')' : '')).addTo(simZonesLayer);
+  });
+}
+$('zRad').oninput = renderSimPreview;
+
+function renderEvSummary() {
+  const chips = [];
+  if (activeWeatherDesc) chips.push('<span class="chip w">' + esc(activeWeatherDesc) + '</span>');
+  crowdZones.forEach(z => {
+    const hrs = z.from ? (' ' + z.from + '-' + z.to) : '';
+    chips.push('<span class="chip z">' + esc(z.name) + ' (' + Math.round(z.crowd_radius_km * 1000) + ' m' + hrs + ') <button onclick="delZone(\'' + z.id + '\')" title="Usuń">x</button></span>');
+  });
+  activeClosures.forEach(id => chips.push('<span class="chip">Zamknięte: ' + esc(id) + '</span>'));
+  activeCrowds.forEach(c => chips.push('<span class="chip">Tłok: ' + esc(c.id) + (c.from ? ' (' + c.from + '-' + c.to + ')' : '') + '</span>'));
+  $('evChips').innerHTML = chips.length ? chips.join('') : '<span style="font-size:12px;color:#64748b">Brak aktywnych zdarzeń (pogodnie).</span>';
+}
+window.delZone = function(id) { send({ cmd: 'zone_del', id: id }); };
+
+function renderSimCatalog() {
+  if (!simLayer) return;
+  simLayer.clearLayers();
+  const list = (plan && plan.catalog && plan.catalog.length) ? plan.catalog : INITIAL_CATALOG;
+  list.filter(a => a.lat && a.lon).forEach(a => {
+    const cls = a.subtype === 'restaurant' ? 'rest' : (a.indoor ? 'in' : 'out');
+    L.marker([a.lat, a.lon], { icon: pinIcon('simdot ' + cls, '') })
+      .bindPopup(popupHtml(a, '', true)).addTo(simLayer);
+  });
+}
+function pinIcon(cls, txt) {
+  const sz = cls.includes('cat') ? [11, 11] : (cls.includes('simdot') ? [14, 14] : [26, 26]);
+  return L.divIcon({ className: '', html: '<div class="pin ' + cls + '">' + txt + '</div>', iconSize: sz, iconAnchor: [sz[0] / 2, sz[1] / 2] });
+}
+function hourOpts(def) {
+  let h = '<option value="">Teraz</option>';
+  for (let i = 8; i <= 22; i++) h += '<option value="' + i + '"' + (i === def ? ' selected' : '') + '>' + pad2(i) + ':00</option>';
+  return h;
+}
+function popupHtml(a, sub, withHours) {
+  const hrs = withHours
+    ? '<div class="pop-hrs">Tłok: <select id="pf-' + a.id + '">' + hourOpts() + '</select>-<select id="pt-' + a.id + '">' + hourOpts() + '</select></div>'
+    : '';
+  return '<b>' + esc(a.name) + '</b><br><span style="color:#71717a;font-size:12px">' +
+    (a.indoor ? 'pod dachem' : 'plener') + ', ' + (TYPES[a.type] || a.type) + (sub ? '<br>' + esc(sub) : '') +
+    '</span>' + hrs + '<div class="pop-btns">' +
+    '<button class="b-cr" onclick="mapAction(\'crowd\',\'' + a.id + '\',' + (withHours ? 'true' : 'false') + ')">Zatłocz (95%)</button>' +
+    '<button class="b-cl" onclick="mapAction(\'close\',\'' + a.id + '\',false)">Zamknij</button></div>';
+}
+window.mapAction = function(cmd, id, readHours) {
+  let fromH = '', toH = '';
+  if (readHours && cmd === 'crowd') {
+    const sf = $('pf-' + id), st = $('pt-' + id);
+    if (sf && st && sf.value !== '' && st.value !== '') { fromH = sf.value; toH = st.value; }
+  }
+  if (map) map.closePopup();
+  if (simMap) simMap.closePopup();
+  markScenario(null);
+  send({ cmd: cmd, id: id, fromH: fromH, toH: toH });
+};
+async function drawRoute(pts, mode, expectedReq) {
+  if (expectedReq !== routeReq) return;
+  if (pts.length < 2) { $('routeInfo').textContent = ''; return; }
+  const prof = OSRM_PROF[mode] || 'foot';
+  const coords = pts.map(p => p.lon + ',' + p.lat).join(';');
+  const url = 'https://router.project-osrm.org/route/v1/' + prof + '/' + coords + '?overview=full&geometries=geojson';
+  try {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 2500);
+    const r = await fetch(url, { signal: ctrl.signal });
+    clearTimeout(t);
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const j = await r.json();
+    if (expectedReq !== routeReq || !j.routes || !j.routes[0]) return;
+    const rt = j.routes[0];
+    const latlngs = rt.geometry.coordinates.map(c => [c[1], c[0]]);
+    L.polyline(latlngs, { color: '#2563eb', weight: 4, opacity: 0.82 }).addTo(mapLayer);
+    $('routeInfo').textContent = 'OSRM (' + (TR_LABEL[mode] || mode) + '): ' + (rt.distance / 1000).toFixed(1) + ' km';
+  } catch (e) {
+    if (expectedReq !== routeReq) return;
+    L.polyline(pts.map(p => [p.lat, p.lon]), { color: '#64748b', weight: 3, dashArray: '6 6', opacity: 0.8 }).addTo(mapLayer);
+    $('routeInfo').textContent = 'odcinki proste';
+  }
+}
+function renderMap(diff) {
+  if (!map || !mapLayer) return;
+  mapLayer.clearLayers();
+  const myReq = ++routeReq;
+  $('routeInfo').textContent = '';
+  if (!plan) { map.setView([54.355, 18.653], 13); return; }
+  const inPlan = new Set(plan.items.map(x => x.id));
+  const bounds = [];
+  crowdZones.forEach(z => {
+    L.circle([z.lat, z.lon], {
+      radius: z.crowd_radius_km * 1000, color: '#dc2626', weight: 2,
+      fillColor: '#ef4444', fillOpacity: 0.16, dashArray: '6 4'
+    }).bindPopup('<b>' + esc(z.name) + '</b><br>Promień ' + Math.round(z.crowd_radius_km * 1000) + ' m' + (z.from ? ' (' + z.from + '-' + z.to + ')' : '')).addTo(mapLayer);
+  });
+  (plan.catalog || []).filter(a => !inPlan.has(a.id) && a.lat && a.lon).forEach(a => {
+    L.marker([a.lat, a.lon], { icon: pinIcon('cat', '') }).bindPopup(popupHtml(a, 'poza planem', false)).addTo(mapLayer);
+  });
+  if (diff && prevPlan) {
+    prevPlan.items.filter(o => !inPlan.has(o.id) && o.lat && o.lon).forEach(o => {
+      L.marker([o.lat, o.lon], { icon: pinIcon('rem', '✕') }).bindPopup(popupHtml(o, 'usunięte', false)).addTo(mapLayer);
+      bounds.push([o.lat, o.lon]);
+    });
+  }
+  const pts = plan.items.filter(x => x.lat && x.lon);
+  pts.forEach((x, i) => {
+    const isNew = diff && prevPlan && !prevPlan.items.some(o => o.id === x.id);
+    const baseCls = x.subtype === 'restaurant' ? 'rest' : (x.indoor ? 'in' : 'out');
+    L.marker([x.lat, x.lon], { icon: pinIcon(baseCls + (isNew ? ' new' : ''), String(i + 1)), zIndexOffset: 500 })
+      .bindPopup(popupHtml(x, x.start + '-' + x.end, false)).addTo(mapLayer);
+    bounds.push([x.lat, x.lon]);
+  });
+  const mode = plan.transport || transport;
+  let started = false;
+  const go = () => { if (started) return; started = true; drawRoute(pts, mode, myReq); };
+  if (bounds.length) {
+    map.once('moveend', go);
+    map.fitBounds(bounds, { padding: [30, 30], maxZoom: 15, animate: true });
+    setTimeout(go, 450);
+  } else {
+    go();
+  }
+}
+
+// ---------- WebSocket ----------
+function connect() {
+  ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws/smarttour');
+  ws.onopen = () => { $('conn').textContent = 'połączono'; $('conn').className = 'ok'; };
+  ws.onclose = () => { $('conn').textContent = 'rozłączono'; $('conn').className = ''; setTimeout(connect, 2000); };
+  ws.onmessage = e => { try { onMqtt(JSON.parse(e.data)); } catch (err) { console.error(err); } };
+}
+function send(cmd) {
+  if (!ws || ws.readyState !== 1) return alert('Brak połączenia z Node-RED');
+  if (cmd.cmd !== 'clock') { count = 0; $('cnt').textContent = '0'; }
+  ws.send(JSON.stringify(cmd));
+}
+
+// ---------- Synchronizacja przyciskow miedzy tabami ----------
+function setProfile(p) {
+  profile = p;
+  weights = Object.assign({}, PRESETS[p]);
+  document.querySelectorAll('[data-profile]').forEach(x => x.classList.toggle('on', x.dataset.profile === p));
+  renderSliders();
+}
+function setTransport(t) {
+  transport = t;
+  document.querySelectorAll('[data-transport]').forEach(x => x.classList.toggle('on', x.dataset.transport === t));
+}
+document.querySelectorAll('[data-profile]').forEach(b => b.onclick = () => setProfile(b.dataset.profile));
+document.querySelectorAll('[data-transport]').forEach(b => b.onclick = () => setTransport(b.dataset.transport));
+
+function triggerPlan(goToPlanTab) {
+  let fh = Number($('dayFrom').value), th = Number($('dayTo').value);
+  if (th <= fh) { th = Math.min(22, fh + 4); $('dayTo').value = String(th); }
+  dayFromMin = fh * 60; dayToMin = th * 60;
+  setClockMin(dayFromMin);
+  markScenario(null);
+  send({
+    cmd: 'plan', profile: profile, weights: weights, transport: transport,
+    from: pad2(fh) + ':00', to: pad2(th) + ':00',
+    want_lunch: $('chkLunch').checked, lunch_hour: Number($('lunchHour').value), now: pad2(fh) + ':00'
+  });
+  if (goToPlanTab) switchTab('plan');
+}
+$('btnPlanQuick').onclick = () => triggerPlan(false);
+$('btnPlanFull').onclick = () => triggerPlan(true);
+
+$('btnWeather').onclick = () => {
+  const [field, val] = $('wType').value.split(':');
+  const lbl = $('wType').options[$('wType').selectedIndex].text;
+  let fh = Number($('wFrom').value), th = Number($('wTo').value);
+  if (th <= fh) th = Math.min(24, fh + 2);
+  markScenario(null); badWindows = [];
+  activeWeatherDesc = lbl + ' (' + pad2(fh) + ':00-' + pad2(th) + ':00)';
+  renderEvSummary();
+  send({ cmd: 'weather', field: field, value: Number(val), fromH: fh, toH: th });
+};
+$('btnZone').onclick = () => {
+  markScenario(null);
+  const radKm = Math.max(0.1, Math.min(3.0, (Number($('zRad').value) || 350) / 1000));
+  send({
+    cmd: 'zone', lat: zoneLat, lon: zoneLon, radiusKm: radKm,
+    fromH: $('zFrom').value, toH: $('zTo').value, name: $('zName').value.trim() || 'Impreza'
+  });
+  setPicking(false);
+};
+function triggerOpenMeteo() {
+  markScenario(null); badWindows = [];
+  activeWeatherDesc = 'Open-Meteo (Gdańsk)';
+  renderEvSummary();
+  setBanner('info', 'Open-Meteo', 'Pobieranie aktualnej prognozy 24h dla Gdańska...');
+  send({ cmd: 'openmeteo' });
+}
+$('btnOpenMeteo').onclick = triggerOpenMeteo;
+$('btnOpenMeteoQuick').onclick = triggerOpenMeteo;
+
+function triggerReset() {
+  markScenario(null); badWindows = []; crowdZones = []; activeWeatherDesc = ''; activeClosures = []; activeCrowds = [];
+  plan = null; prevPlan = null; replanSeen = false;
+  setPicking(false);
+  setClockMin(Number($('dayFrom').value) * 60);
+  renderPlan(); renderSimZones(); renderEvSummary();
+  setBanner('', 'Status', 'Zresetowano zdarzenia.');
+  send({ cmd: 'sim', scenario: 'reset' });
+}
+$('btnReset').onclick = triggerReset;
+$('btnResetQuick').onclick = triggerReset;
+
+QUICK_SCEN.forEach(([id, label]) => {
+  const b = document.createElement('button');
+  b.textContent = label; b.dataset.scen = id;
+  b.onclick = () => { markScenario(id); send({ cmd: 'sim', scenario: id }); };
+  $('scenQuick').appendChild(b);
+});
+function markScenario(id) { document.querySelectorAll('[data-scen]').forEach(b => b.classList.toggle('last', b.dataset.scen === id)); }
+
+// ---------- Wiadomosci MQTT ----------
+function onMqtt(m) {
+  if (m.retain) return;
+  const d = m.data || {};
+  const isSrc = m.topic.startsWith('smarttour/src/');
+  const from = isSrc ? 'simulator' : (d.from || '?');
+  const to = isSrc ? SRC_TO[m.topic.split('/')[2]] : (d.to || '?');
+  const type = isSrc ? 'źródło' : (d.type || '?');
+  count++; $('cnt').textContent = count;
+  queueFlash(from);
+  addLog(from, to, type, d.correlation_id, details(m, d, isSrc), type, m);
+
+  if (type === 'alert') onAlert(d.payload);
+  if (m.topic === 'smarttour/src/weather' && d && Array.isArray(d.temperature)) {
+    lastWeather = d;
+    renderWeatherStrip();
+  }
+  if (m.topic === 'smarttour/src/events' && Array.isArray(d)) {
+    crowdZones = d.filter(e => e.crowd_radius_km && e.lat && e.lon);
+    renderMap(replanSeen && prevPlan);
+    renderSimZones();
+    renderEvSummary();
+  }
+  if (m.topic === 'smarttour/src/closures' && Array.isArray(d)) { activeClosures = d; renderEvSummary(); }
+  if (m.topic === 'smarttour/src/crowd' && Array.isArray(d)) { activeCrowds = d; renderEvSummary(); }
+  if (type === 'replan') { replanSeen = true; clearTimeout(alertTimer); }
+  if (m.topic.endsWith('/plan')) {
+    prevPlan = plan; plan = d.payload;
+    if (plan.from && plan.to) { dayFromMin = toMin(plan.from); dayToMin = toMin(plan.to); }
+    renderPlan();
+  }
+  if (m.topic.endsWith('/notify')) {
+    setBanner(replanSeen ? 'replan' : 'ready', replanSeen ? 'Przeplanowanie' : 'Plan', d.payload.text);
+    replanSeen = false;
+  }
+}
+function details(m, d, isSrc) {
+  const p = d.payload || {};
+  if (isSrc) {
+    if (m.topic === 'smarttour/src/weather' && d.source) {
+      const maxT = Math.max(...(d.temperature || [0])).toFixed(1);
+      const maxR = Math.max(...(d.rain_probability || [0]));
+      const maxW = Math.max(...(d.wind || [0])).toFixed(0);
+      setBanner('info', d.source, 'Maks. ' + maxT + '°C, opady do ' + maxR + '%, wiatr do ' + maxW + ' km/h.');
+      return 'Open-Meteo: ' + maxT + '°C, ' + maxR + '%';
+    }
+    return m.topic.replace('smarttour/', '');
+  }
+  if (d.type === 'alert') return (ALERTS[p.alert] || p.alert) + (p.from ? ' od ' + p.from : '') + (p.id ? ' (' + p.id + ')' : '');
+  if (d.type === 'replan') return (ALERTS[p.reason] || p.reason) + ', od ' + p.from;
+  if (d.type === 'plan') return (p.items || []).length + ' pkt';
+  if (d.type === 'request' && d.to === 'coordinator') return p.profile + ' / ' + (TR_LABEL[p.transport] || p.transport);
+  if (d.type === 'clock') return 'teraz: ' + p.now;
+  return '';
+}
+function onAlert(a) {
+  if (['rain', 'heat', 'cold', 'smog', 'wind'].includes(a.alert)) { badWindows.push(a); renderAxis(); }
+  clearTimeout(alertTimer);
+  alertTimer = setTimeout(() => {
+    if (!replanSeen) setBanner('info', 'Monitor', 'Alert „' + (ALERTS[a.alert] || a.alert) + '” nie dotyczy planu ani profilu (lub jest za daleko w czasie) — bez zmian.');
+  }, 1200);
+}
+
+// ---------- Rysowanie ----------
+function setBanner(cls, label, text) { $('banner').className = cls; $('banner').innerHTML = '<small>' + label + '</small>' + esc(text); }
+function esc(s) { return String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]); }
+function queueFlash(agent) {
+  flashQueue.push(agent);
+  if (flashRunning) return;
+  flashRunning = true;
+  const step = () => {
+    const a = flashQueue.shift();
+    if (!a) { flashRunning = false; return; }
+    const el = $('a-' + a);
+    if (el) {
+      el.classList.add('flash');
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.remove('flash'), 2000);
+    }
+    setTimeout(step, 180);
+  };
+  step();
+}
+function addLog(from, to, type, cid, det, cls, rawMsg) {
+  const row = document.createElement('div');
+  row.className = 'fresh';
+  const rawJson = JSON.stringify({ topic: rawMsg.topic, payload: rawMsg.data }, null, 2);
+  row.innerHTML = '<div class="lhead"><div>' + (NAMES[from] || from) + ' &rarr; ' + (NAMES[to] || to) +
+    (cid ? ' <span class="det">' + cid + '</span>' : '') + (det ? '<div class="det">' + esc(det) + '</div>' : '') +
+    '</div><span class="ty ' + cls + '">' + type + '</span></div><pre class="raw">' + esc(rawJson) + '</pre>';
+  row.onclick = () => row.classList.toggle('open');
+  $('log').prepend(row);
+  setTimeout(() => row.classList.remove('fresh'), 1500);
+  while ($('log').children.length > 60) $('log').lastChild.remove();
+}
+function pct(min) { return Math.max(0, Math.min(100, (min - dayFromMin) / (dayToMin - dayFromMin) * 100)); }
+function renderAxis() {
+  let h = '';
+  badWindows.forEach(w => { h += '<div class="bad" title="' + ALERTS[w.alert] + '" style="left:' + pct(toMin(w.from)) + '%;width:' + (pct(toMin(w.to)) - pct(toMin(w.from))) + '%"></div>'; });
+  (plan ? plan.items : []).forEach(x => {
+    const cls = x.subtype === 'restaurant' ? 'rest' : (x.indoor ? 'in' : 'out');
+    h += '<div class="seg ' + cls + '" title="' + esc(x.name) + '" style="left:' + pct(toMin(x.start)) + '%;width:' +
+      (pct(toMin(x.end)) - pct(toMin(x.start))) + '%">' + esc(x.name) + '</div>';
+  });
+  h += '<div class="now" title="Teraz: ' + fmtMin(nowMin) + '" style="left:' + pct(nowMin) + '%"></div>';
+  $('axis').innerHTML = h;
+  const fH = Math.floor(dayFromMin / 60), tH = Math.floor(dayToMin / 60);
+  const step = Math.max(1, Math.round((tH - fH) / 4));
+  let th = '';
+  for (let hr = fH; hr <= tH; hr += step) th += '<span>' + pad2(hr) + ':00</span>';
+  if ((tH - fH) % step !== 0) th += '<span>' + pad2(tH) + ':00</span>';
+  $('ticks').innerHTML = th;
+  renderWeatherStrip();
+}
+function renderPlan() {
+  renderAxis();
+  const diff = replanSeen && prevPlan;
+  renderMap(diff);
+  renderPlanCards(diff);
+  renderMetrics();
+}
+function renderPlanCards(diff) {
+  if (!plan) { $('plan').innerHTML = '<div id="empty">Brak planu</div>'; $('profileLabel').textContent = ''; return; }
+  $('profileLabel').textContent = plan.profile + ', ' + (TR_LABEL[plan.transport] || plan.transport || 'auto') + (plan.want_lunch === false ? ', bez obiadu' : ', obiad ok. ' + (plan.lunch_hour || 13) + ':00');
+  let h = '';
+  plan.items.forEach((x, idx) => {
+    let badge = '', cls = '';
+    const isPast = toMin(x.end) <= nowMin;
+    if (diff) {
+      const old = prevPlan.items.find(o => o.id === x.id);
+      if (!old) { badge = '<span class="badge b-new">nowe</span>'; cls = 'new'; }
+      else if (old.start === x.start) badge = '<span class="badge b-keep">zostaje</span>';
+      else badge = '<span class="badge b-moved">z ' + old.start + '</span>';
+    } else if (isPast) {
+      badge = '<span class="badge b-past">odbyte</span>'; cls = 'past';
+    }
+    h += item(x, cls, badge, idx + 1);
+  });
+  if (diff) prevPlan.items.filter(o => !plan.items.some(x => x.id === o.id))
+    .forEach(o => { h += item(o, 'removed', '<span class="badge b-removed">usunięte</span>', '✕'); });
+  $('plan').innerHTML = h;
+}
+function item(x, cls, badge, nr) {
+  let whyHtml = '';
+  if (x.why) {
+    const w = x.why;
+    const f = w.beach
+      ? 'ocena ' + w.score.toFixed(2) + ' (pogoda plażowa)'
+      : 'ocena ' + w.score.toFixed(2) + ' | profil ' + w.pref.toFixed(1) + ', pogoda ' + w.weather.toFixed(2) + ', tłok ' + w.crowd.toFixed(2);
+    whyHtml = '<div class="why">' + f + (w.walk > 0 ? ' | dojście ' + w.walk + ' min' : '') + '</div>';
+  }
+  const tag = x.subtype === 'restaurant' ? 'obiad' : (x.subtype === 'snack' ? 'bar / przekąska' : (x.indoor ? 'pod dachem' : 'plener'));
+  return '<div class="item ' + cls + '"><div class="top"><span class="time">' + nr + '. ' + x.start + '-' + x.end + '</span>' + badge + '</div>' +
+    '<div class="name">' + esc(x.name) + '</div>' +
+    '<div class="meta">' + tag + ', ' + (TYPES[x.type] || x.type) + '</div>' +
+    whyHtml + '</div>';
+}
+function renderMetrics() {
+  if (!plan || !plan.metrics) { $('metrics').innerHTML = ''; return; }
+  const m = plan.metrics;
+  const box = (v, l) => '<div class="metric"><b>' + v + '</b><span>' + l + '</span></div>';
+  $('metrics').innerHTML = box(m.count, 'punktów') + box(m.travel_min + ' min', 'przejść') +
+    box(m.indoor + ' / ' + m.outdoor, 'wnętrza / plener') + box(m.free_min + ' min', 'wolnego') + box(m.ms + ' ms', 'czas');
+}
+
+renderSliders();
+renderAxis();
+renderWeatherStrip();
+initMap();
+connect();
+</script>
+</body>
+</html>
